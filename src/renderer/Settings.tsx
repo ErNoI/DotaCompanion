@@ -101,7 +101,14 @@ export function Settings({ state }: { state: AppState }) {
       <section className="flex flex-col gap-3">
         <Heading>Voice</Heading>
         <label className="flex items-center justify-between">
-          <span>Read out timers</span>
+          <span>
+            Read out timers
+            {state.overlay.muteHotkeyRegistered && (
+              <span className="block text-xs text-zinc-400">
+                {state.overlay.muteHotkey} mutes or unmutes at any time
+              </span>
+            )}
+          </span>
           <input
             type="checkbox"
             checked={voice.enabled}

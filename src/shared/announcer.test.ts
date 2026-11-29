@@ -19,6 +19,7 @@ const snapshot = (
   heroName: null,
   items: {
     hasTeleport: true,
+    hasObserverWard: false,
     teleportCooldown: 0,
     neutralSlotEmpty: false,
     neutralCooldown: 0,

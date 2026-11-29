@@ -4,7 +4,8 @@ import wardIcon from './assets/Ward.jpg';
 
 /**
  * Item reminders as a column of tiles. Each tile only appears when you should
- * act on it: wards when the shop has them in stock, TP when you don't have one.
+ * act on it: wards when the shop has them in stock and you carry none, TP
+ * when you don't have one.
  */
 export function ItemStatus({
   game,
@@ -14,7 +15,7 @@ export function ItemStatus({
   hiddenTimers: readonly string[];
 }) {
   const { items } = game;
-  const showWard = items.wardRestockSeconds === 0;
+  const showWard = items.wardRestockSeconds === 0 && !items.hasObserverWard;
   const showTp = !items.hasTeleport && !hiddenTimers.includes('tp');
   if (!showWard && !showTp) return null;
   return (

@@ -27,6 +27,7 @@ describe('GameTracker with the sample payload', () => {
       heroName: 'npc_dota_hero_slardar',
       items: {
         hasTeleport: true,
+        hasObserverWard: false,
         teleportCooldown: 0,
         neutralSlotEmpty: true,
         neutralCooldown: 0,
@@ -53,12 +54,24 @@ describe('GameTracker with the sample payload', () => {
     });
     expect(snapshot?.items).toEqual({
       hasTeleport: true,
+      hasObserverWard: false,
       teleportCooldown: 42,
       neutralSlotEmpty: false,
       neutralCooldown: 0,
       neutralTier: 2,
       wardRestockSeconds: 75,
     });
+  });
+
+  it('sees observer wards in the inventory, backpack or combined stack', () => {
+    const wardsIn = (slot: string, name: string) =>
+      new GameTracker().update({ ...inGame, items: { [slot]: { name } } })
+        ?.items.hasObserverWard;
+    expect(wardsIn('slot2', 'item_ward_observer')).toBe(true);
+    expect(wardsIn('slot7', 'item_ward_observer')).toBe(true);
+    expect(wardsIn('slot0', 'item_ward_dispenser')).toBe(true);
+    expect(wardsIn('slot0', 'item_ward_sentry')).toBe(false);
+    expect(wardsIn('stash0', 'item_ward_observer')).toBe(false);
   });
 
   it('returns null in the main menu', () => {

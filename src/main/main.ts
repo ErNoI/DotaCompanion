@@ -25,6 +25,8 @@ const GSI_PORT = 53000;
 const STALE_AFTER_MS = 60_000;
 /** Toggles click-through. It works while Dota has focus, because it's registered system-wide. */
 const CLICK_THROUGH_HOTKEY = 'Ctrl+Shift+D';
+/** Mutes or unmutes all voice reminders, for when they get too much mid-game. */
+const MUTE_HOTKEY = 'Ctrl+Shift+M';
 
 // Squirrel runs the app on install/uninstall to create shortcuts. Quit after that.
 if (started) app.quit();
@@ -44,7 +46,12 @@ const state: AppState = {
   connection: 'waiting',
   game: null,
   preferences: DEFAULT_PREFERENCES,
-  overlay: { hotkey: CLICK_THROUGH_HOTKEY, hotkeyRegistered: false },
+  overlay: {
+    hotkey: CLICK_THROUGH_HOTKEY,
+    hotkeyRegistered: false,
+    muteHotkey: MUTE_HOTKEY,
+    muteHotkeyRegistered: false,
+  },
 };
 
 function broadcast(): void {
@@ -83,8 +90,17 @@ function registerHotkey(): void {
   const ok = globalShortcut.register(CLICK_THROUGH_HOTKEY, () => {
     setPreferences({ clickThrough: !state.preferences.clickThrough });
   });
-  state.overlay = { hotkey: CLICK_THROUGH_HOTKEY, hotkeyRegistered: ok };
+  const muteOk = globalShortcut.register(MUTE_HOTKEY, () => {
+    setPreferences({ voice: { enabled: !state.preferences.voice.enabled } });
+  });
+  state.overlay = {
+    hotkey: CLICK_THROUGH_HOTKEY,
+    hotkeyRegistered: ok,
+    muteHotkey: MUTE_HOTKEY,
+    muteHotkeyRegistered: muteOk,
+  };
   if (!ok) console.warn(`[overlay] could not register ${CLICK_THROUGH_HOTKEY}`);
+  if (!muteOk) console.warn(`[overlay] could not register ${MUTE_HOTKEY}`);
 }
 
 function configOptions() {

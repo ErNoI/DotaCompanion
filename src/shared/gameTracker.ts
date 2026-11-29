@@ -21,6 +21,8 @@ export interface GameSnapshot {
   heroName: string | null;
   items: {
     hasTeleport: boolean;
+    /** Carrying observer wards (inventory or backpack, including the combined ward stack). */
+    hasObserverWard: boolean;
     /** Seconds left on the TP scroll's cooldown. 0 when ready. */
     teleportCooldown: number;
     neutralSlotEmpty: boolean;
@@ -44,6 +46,15 @@ const PHASE_TEXT: Partial<Record<GameStateName, string>> = {
   DOTA_GAMERULES_STATE_GAME_IN_PROGRESS: 'Game in progress',
   DOTA_GAMERULES_STATE_POST_GAME: 'Game over',
 };
+
+/** Inventory (slot0–5) and backpack (slot6–8). */
+const CARRIED_SLOTS = Array.from({ length: 9 }, (_, i) => `slot${i}`);
+
+/** item_ward_dispenser is the combined stack you get when holding both observers and sentries. */
+const OBSERVER_WARD_ITEMS = new Set([
+  'item_ward_observer',
+  'item_ward_dispenser',
+]);
 
 const TIMER_STATES = new Set<string>([
   'DOTA_GAMERULES_STATE_PRE_GAME',
@@ -109,6 +120,9 @@ export class GameTracker {
       heroName: payload.hero?.name ?? null,
       items: {
         hasTeleport: !!teleport && teleport.name !== 'empty',
+        hasObserverWard: CARRIED_SLOTS.some((slot) =>
+          OBSERVER_WARD_ITEMS.has(items[slot]?.name ?? ''),
+        ),
         teleportCooldown: seconds(teleport?.cooldown),
         neutralSlotEmpty: neutral === 'empty',
         neutralCooldown: seconds(items.neutral0?.cooldown),

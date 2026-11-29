@@ -31,6 +31,9 @@ export interface AppState {
     hotkey: string;
     /** False if another app already uses the shortcut. Locking is disabled then, so you can't get stuck. */
     hotkeyRegistered: boolean;
+    /** Global shortcut that mutes or unmutes all voice reminders. */
+    muteHotkey: string;
+    muteHotkeyRegistered: boolean;
   };
 }
 

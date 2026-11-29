@@ -73,6 +73,18 @@ function TitleBar({
       <span className="text-xs font-semibold tracking-wide text-zinc-400">
         DotaCompanion
       </span>
+      {state && !state.preferences.voice.enabled && (
+        <button
+          type="button"
+          disabled={locked}
+          onClick={() => void api.setPreferences({ voice: { enabled: true } })}
+          title={`Voice muted. Click or press ${state.overlay.muteHotkey} to unmute.`}
+          className="no-drag flex items-center gap-1 rounded px-1 text-xs text-red-300 enabled:hover:bg-white/10"
+        >
+          <MutedIcon />
+          Muted
+        </button>
+      )}
       {locked ? (
         <span className="ml-auto text-xs text-zinc-500">
           {state?.overlay.hotkey} to unlock
@@ -343,6 +355,22 @@ function GearIcon() {
     >
       <circle cx="8" cy="8" r="2.25" />
       <path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4" />
+    </svg>
+  );
+}
+
+function MutedIcon() {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      className="size-3.5"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      aria-hidden
+    >
+      <path d="M2.5 6h2.5l3.5-3v10l-3.5-3h-2.5z" />
+      <path d="M11 6l3.5 4M14.5 6L11 10" />
     </svg>
   );
 }

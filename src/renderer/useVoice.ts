@@ -24,6 +24,11 @@ export function useVoiceAnnouncements(
 ): void {
   const announcer = useRef(new Announcer());
 
+  // Muting cuts off whatever is being said right now, not just future lines.
+  useEffect(() => {
+    if (!preferences.voice.enabled) window.speechSynthesis.cancel();
+  }, [preferences.voice.enabled]);
+
   useEffect(() => {
     const { voice, hiddenTimers, reminderSeconds } = preferences;
     // Keep feeding the announcer when voice is off, so turning it back on
