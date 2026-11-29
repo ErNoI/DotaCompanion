@@ -6,13 +6,7 @@ export interface UpcomingEvent {
   /** Game-clock second the event happens at. */
   at: number;
   secondsUntil: number;
-  /**
-   * The countdown length a progress bar should use: the time between spawns
-   * (capped at the horizon), or the horizon for one-off events. Every bar
-   * starts empty when its row appears.
-   */
-  windowSeconds: number;
-  /** Within the event's lead time. */
+  /** Within the event's default lead time. */
   isSoon: boolean;
 }
 
@@ -56,10 +50,6 @@ export function getUpcomingEvents(
       label: def.label,
       at,
       secondsUntil,
-      windowSeconds:
-        def.schedule.kind === 'recurring'
-          ? Math.min(def.schedule.interval, horizonSeconds)
-          : horizonSeconds,
       isSoon: secondsUntil <= def.leadSeconds,
     });
   }

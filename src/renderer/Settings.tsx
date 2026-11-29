@@ -53,8 +53,8 @@ export function Settings({ state }: { state: AppState }) {
       <section className="flex flex-col gap-2">
         <Heading>Timers</Heading>
         <p className="text-zinc-400">
-          Unchecked timers don't show up and aren't read out. The number is when
-          the reminder plays.
+          Unchecked timers never show up or play. The number is when the icon
+          appears and the voice reminder plays.
         </p>
         <ul className="flex flex-col gap-1">
           {TIMER_ITEMS.map((item) => {

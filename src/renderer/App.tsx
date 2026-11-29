@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { formatClock } from '../shared/format';
 import type { GameSnapshot } from '../shared/gameTracker';
 import type { AppState, InstallResult } from '../shared/ipc';
 import { DEFAULT_PREFERENCES } from '../shared/preferences';
-import { ItemStatus } from './ItemStatus';
+import { ItemTiles } from './ItemStatus';
 import { Settings } from './Settings';
+import { dueTimers, TimerTiles } from './TimerTiles';
 import { useVoiceAnnouncements } from './useVoice';
 
 const api = window.dotaCompanion;
@@ -152,19 +152,20 @@ function Body({ state }: { state: AppState }) {
         <GsiSetup outdated={state.gsiConfig.status === 'outdated'} />
       )}
       {state.game ? (
-        <div className="flex items-start gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
           {showsItems(state.game) && (
-            <ItemStatus
+            <ItemTiles
               game={state.game}
               hiddenTimers={state.preferences.hiddenTimers}
             />
           )}
-          <div className="min-w-0 flex-1">
-            <Game
-              game={state.game}
-              hiddenTimers={state.preferences.hiddenTimers}
-            />
-          </div>
+          <TimerTiles
+            timers={dueTimers(
+              state.game,
+              state.preferences.hiddenTimers,
+              state.preferences.reminderSeconds,
+            )}
+          />
         </div>
       ) : (
         <p className="rounded-lg bg-zinc-950/70 px-3 py-2 text-sm text-zinc-300">
@@ -236,81 +237,6 @@ function GsiSetup({ outdated }: { outdated: boolean }) {
 /** Items only matter once you're on the map. */
 function showsItems(game: GameSnapshot): boolean {
   return game.inProgress || game.gameState === 'DOTA_GAMERULES_STATE_PRE_GAME';
-}
-
-interface TimerRowData {
-  id: string;
-  label: string;
-  secondsUntil: number;
-  windowSeconds: number;
-}
-
-/** Roshan as a timer row: counts down to the start of his window, then to its end. */
-function roshanRow(game: GameSnapshot): TimerRowData | null {
-  const rosh = game.roshan;
-  const clock = game.clockTime;
-  if (!rosh || clock >= rosh.latest) return null;
-  return clock < rosh.earliest
-    ? {
-        id: 'roshan',
-        label: 'Roshan',
-        secondsUntil: rosh.earliest - clock,
-        windowSeconds: rosh.earliest - rosh.killedAt,
-      }
-    : {
-        id: 'roshan',
-        label: 'Roshan may be up',
-        secondsUntil: rosh.latest - clock,
-        windowSeconds: rosh.latest - rosh.earliest,
-      };
-}
-
-function Game({
-  game,
-  hiddenTimers,
-}: {
-  game: GameSnapshot;
-  hiddenTimers: readonly string[];
-}) {
-  const hidden = new Set(hiddenTimers);
-  const rosh = roshanRow(game);
-  const rows: TimerRowData[] = [...game.upcoming, ...(rosh ? [rosh] : [])]
-    .filter((row) => !hidden.has(row.id))
-    .sort((a, b) => a.secondsUntil - b.secondsUntil);
-  if (rows.length === 0) return null;
-  return (
-    <ul className="flex flex-col gap-1.5">
-      {rows.map((row) => (
-        <TimerRow key={row.id} row={row} />
-      ))}
-    </ul>
-  );
-}
-
-/** A bar that fills as the event gets closer and goes from green through yellow to red. */
-function TimerRow({ row }: { row: TimerRowData }) {
-  const remaining = Math.min(
-    1,
-    Math.max(0, row.secondsUntil / Math.max(1, row.windowSeconds)),
-  );
-  const hue = Math.round(120 * remaining);
-  return (
-    <li className="relative overflow-hidden rounded-lg bg-zinc-950/70 text-sm shadow">
-      <div
-        className="absolute inset-y-0 left-0 transition-[width,background-color] duration-500 ease-linear"
-        style={{
-          width: `${(1 - remaining) * 100}%`,
-          backgroundColor: `hsl(${hue} 80% 42% / 0.75)`,
-        }}
-      />
-      <div className="relative flex items-center justify-between px-3 py-1.5 [text-shadow:0_1px_2px_rgb(0_0_0/0.8)]">
-        <span className="font-medium">{row.label}</span>
-        <span className="font-mono tabular-nums">
-          {formatClock(row.secondsUntil)}
-        </span>
-      </div>
-    </li>
-  );
 }
 
 function Notice({
