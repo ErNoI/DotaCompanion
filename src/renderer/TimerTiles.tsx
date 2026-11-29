@@ -26,7 +26,6 @@ const ICONS: Record<string, string> = {
 
 const TEXT: Record<string, string> = {
   water: 'Water runes',
-  'madstone-cap': 'Madstone',
   roshan: 'Roshan',
 };
 

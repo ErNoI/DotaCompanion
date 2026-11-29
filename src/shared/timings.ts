@@ -104,13 +104,6 @@ export const TIMINGS: readonly TimingDef[] = [
     schedule: { kind: 'once', at: min(50) },
     leadSeconds: 30,
   },
-  {
-    id: 'madstone-cap',
-    label: 'Madstone cap removed',
-    category: 'items',
-    schedule: { kind: 'once', at: min(65) },
-    leadSeconds: 30,
-  },
 ];
 
 /** When each neutral item tier unlocks (7.42: tier 1 from the start, then 15, 30 and 50 min). */
