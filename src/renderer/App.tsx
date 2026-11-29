@@ -14,8 +14,7 @@ export function App() {
   const [showSettings, setShowSettings] = useState(false);
   useVoiceAnnouncements(
     state?.game ?? null,
-    state?.preferences.voice ?? DEFAULT_PREFERENCES.voice,
-    state?.preferences.hiddenTimers ?? DEFAULT_PREFERENCES.hiddenTimers,
+    state?.preferences ?? DEFAULT_PREFERENCES,
   );
   const locked = state?.preferences.clickThrough ?? false;
 

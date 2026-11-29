@@ -1,7 +1,11 @@
 import { useEffect, useRef } from 'react';
 import { Announcer } from '../shared/announcer';
 import type { GameSnapshot } from '../shared/gameTracker';
-import { TIMER_ITEMS, type VoicePreferences } from '../shared/preferences';
+import {
+  reminderSecondsFor,
+  TIMER_ITEMS,
+  type Preferences,
+} from '../shared/preferences';
 
 const ALL_IDS = new Set(TIMER_ITEMS.map((item) => item.id));
 
@@ -13,20 +17,21 @@ export function speak(text: string, volume: number): void {
   window.speechSynthesis.speak(utterance);
 }
 
-/** Reads out upcoming events as they come within their lead time. */
+/** Reads out upcoming events at each timer's reminder time. */
 export function useVoiceAnnouncements(
   game: GameSnapshot | null,
-  voice: VoicePreferences,
-  hiddenTimers: readonly string[],
+  preferences: Preferences,
 ): void {
   const announcer = useRef(new Announcer());
 
   useEffect(() => {
+    const { voice, hiddenTimers, reminderSeconds } = preferences;
     // Keep feeding the announcer when voice is off, so turning it back on
     // doesn't read out events that are already counting down.
     const silenced = voice.enabled ? new Set(hiddenTimers) : ALL_IDS;
-    for (const { text } of announcer.current.next(game, silenced)) {
-      speak(text, voice.volume);
-    }
-  }, [game, voice, hiddenTimers]);
+    const due = announcer.current.next(game, silenced, (id) =>
+      reminderSecondsFor(id, reminderSeconds),
+    );
+    for (const { text } of due) speak(text, voice.volume);
+  }, [game, preferences]);
 }

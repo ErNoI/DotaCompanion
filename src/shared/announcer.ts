@@ -1,14 +1,16 @@
 import type { GameSnapshot } from './gameTracker';
+import { reminderSecondsFor } from './preferences';
 
 export interface Announcement {
   id: string;
   text: string;
 }
 
-const ROSHAN_LEAD = 10;
-const AEGIS_LEAD = 30;
-/** Game-clock seconds between "no TP" reminders. */
-export const TP_REMINDER_INTERVAL = 30;
+/** Reminder time for a timer id (see `reminderSecondsFor`). */
+export type ReminderSeconds = (id: string) => number;
+
+const defaultReminderSeconds: ReminderSeconds = (id) =>
+  reminderSecondsFor(id, {});
 
 /**
  * Decides what to say out loud. Call `next` with every snapshot. Each event
@@ -23,7 +25,11 @@ export class Announcer {
   /** Clock second the TP slot became empty, or null while you have one. */
   private tpMissingSince: number | null = null;
 
-  next(game: GameSnapshot | null, muted: ReadonlySet<string>): Announcement[] {
+  next(
+    game: GameSnapshot | null,
+    muted: ReadonlySet<string>,
+    reminderSeconds: ReminderSeconds = defaultReminderSeconds,
+  ): Announcement[] {
     if (!game) return [];
 
     // New match, or the clock jumped back (e.g. a replay): start over.
@@ -43,7 +49,11 @@ export class Announcer {
     };
 
     for (const event of game.upcoming) {
-      if (!event.isSoon || event.secondsUntil <= 0) continue;
+      if (
+        event.secondsUntil <= 0 ||
+        event.secondsUntil > reminderSeconds(event.id)
+      )
+        continue;
       consider(
         event.id,
         `${event.id}@${event.at}`,
@@ -55,15 +65,15 @@ export class Announcer {
     if (rosh) {
       const clock = game.clockTime;
       const untilWindow = rosh.earliest - clock;
-      if (untilWindow > 0 && untilWindow <= ROSHAN_LEAD) {
+      if (untilWindow > 0 && untilWindow <= reminderSeconds('roshan')) {
         consider(
           'roshan',
           `roshan@${rosh.earliest}`,
-          'Roshan can respawn soon',
+          `Roshan can respawn in ${spokenSeconds(untilWindow)}`,
         );
       }
       const untilAegis = rosh.aegisExpiresAt - clock;
-      if (untilAegis > 0 && untilAegis <= AEGIS_LEAD) {
+      if (untilAegis > 0 && untilAegis <= reminderSeconds('aegis')) {
         consider(
           'aegis',
           `aegis@${rosh.aegisExpiresAt}`,
@@ -72,21 +82,21 @@ export class Announcer {
       }
     }
 
-    // Remind every 30 s of game time while the TP slot is empty, starting
-    // 30 s after it empties. Uses the game clock, so pauses don't count.
+    // Remind as soon as the TP slot empties, then every N s of game time
+    // (30 by default) until you have one again. Uses the game clock, so
+    // pauses don't count.
     const clock = game.clockTime;
     if (game.inProgress && clock >= 0 && !game.items.hasTeleport) {
       this.tpMissingSince ??= clock;
-      const reminder = Math.floor(
-        (clock - this.tpMissingSince) / TP_REMINDER_INTERVAL,
-      );
-      if (reminder >= 1) {
-        consider(
-          'tp',
-          `tp@${this.tpMissingSince}#${reminder}`,
-          'Buy a TP scroll',
-        );
-      }
+      const interval = Math.max(1, reminderSeconds('tp'));
+      const reminder = Math.floor((clock - this.tpMissingSince) / interval);
+      // The first reminder's key leaves out the interval, so changing the
+      // interval in settings doesn't play it again.
+      const key =
+        reminder === 0
+          ? `tp@${this.tpMissingSince}#0`
+          : `tp@${this.tpMissingSince}/${interval}#${reminder}`;
+      consider('tp', key, 'Buy a TP scroll');
     } else {
       this.tpMissingSince = null;
     }

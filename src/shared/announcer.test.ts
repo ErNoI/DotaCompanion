@@ -60,9 +60,9 @@ describe('Announcer', () => {
     );
   });
 
-  it('reminds every 30 s while there is no TP, and stops once you buy one', () => {
+  it('reminds as soon as the last TP is used, then every 30 s until you buy one', () => {
     const a = new Announcer();
-    const noTp = (clock: number, hasTeleport = false) =>
+    const tp = (clock: number, hasTeleport = false) =>
       a
         .next(
           snapshot(clock, {
@@ -72,14 +72,15 @@ describe('Announcer', () => {
           none,
         )
         .map((x) => x.text);
-    expect(noTp(600)).toEqual([]);
-    expect(noTp(629)).toEqual([]);
-    expect(noTp(630)).toEqual(['Buy a TP scroll']);
-    expect(noTp(645)).toEqual([]);
-    expect(noTp(660)).toEqual(['Buy a TP scroll']);
-    expect(noTp(670, true)).toEqual([]);
-    expect(noTp(680)).toEqual([]);
-    expect(noTp(710)).toEqual(['Buy a TP scroll']);
+    expect(tp(590, true)).toEqual([]);
+    expect(tp(600)).toEqual(['Buy a TP scroll']);
+    expect(tp(601)).toEqual([]);
+    expect(tp(629)).toEqual([]);
+    expect(tp(630)).toEqual(['Buy a TP scroll']);
+    expect(tp(660)).toEqual(['Buy a TP scroll']);
+    expect(tp(670, true)).toEqual([]);
+    expect(tp(680)).toEqual(['Buy a TP scroll']);
+    expect(tp(710)).toEqual(['Buy a TP scroll']);
   });
 
   it('does not remind about TP before the horn or when muted', () => {
@@ -94,8 +95,54 @@ describe('Announcer', () => {
       );
     expect(at(-60)).toEqual([]);
     expect(at(-20)).toEqual([]);
-    expect(at(0)).toEqual([]);
+    expect(at(0, new Set(['tp']))).toEqual([]);
     expect(at(30, new Set(['tp']))).toEqual([]);
+  });
+
+  it('does not repeat the first TP reminder when the interval changes', () => {
+    const a = new Announcer();
+    const at = (clock: number, interval: number) =>
+      a
+        .next(
+          snapshot(clock, {
+            upcoming: [],
+            items: { ...snapshot(0).items, hasTeleport: false },
+          }),
+          none,
+          (id) => (id === 'tp' ? interval : 30),
+        )
+        .map((x) => x.text);
+    expect(at(600, 30)).toEqual(['Buy a TP scroll']);
+    expect(at(605, 60)).toEqual([]);
+  });
+
+  it('uses the reminder times the user picked', () => {
+    const a = new Announcer();
+    const custom = (id: string) => (id === 'bounty' ? 60 : 0);
+    expect(a.next(snapshot(179), none, custom)).toEqual([]);
+    expect(a.next(snapshot(180), none, custom).map((x) => x.text)).toEqual([
+      'Bounty runes in 60 seconds',
+    ]);
+  });
+
+  it('repeats the TP reminder at the chosen interval', () => {
+    const a = new Announcer();
+    const every45 = (id: string) => (id === 'tp' ? 45 : 30);
+    const at = (clock: number) =>
+      a
+        .next(
+          snapshot(clock, {
+            upcoming: [],
+            items: { ...snapshot(0).items, hasTeleport: false },
+          }),
+          none,
+          every45,
+        )
+        .map((x) => x.text);
+    expect(at(600)).toEqual(['Buy a TP scroll']);
+    expect(at(630)).toEqual([]);
+    expect(at(645)).toEqual(['Buy a TP scroll']);
+    expect(at(690)).toEqual(['Buy a TP scroll']);
   });
 
   it('announces the Roshan window and Aegis expiry', () => {
@@ -106,6 +153,6 @@ describe('Announcer', () => {
         .next(snapshot(clock, { upcoming: [], roshan }), none)
         .map((x) => x.text);
     expect(at(1475)).toEqual(['Aegis expires in 25 seconds']);
-    expect(at(1672)).toEqual(['Roshan can respawn soon']);
+    expect(at(1672)).toEqual(['Roshan can respawn in 8 seconds']);
   });
 });

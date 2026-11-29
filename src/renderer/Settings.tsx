@@ -1,13 +1,28 @@
+import { useEffect, useState } from 'react';
 import type { AppState } from '../shared/ipc';
-import { TIMER_ITEMS } from '../shared/preferences';
+import {
+  clampReminderSeconds,
+  REMINDER_LIMITS,
+  reminderSecondsFor,
+  TIMER_ITEMS,
+  type TimerItem,
+} from '../shared/preferences';
 import { speak } from './useVoice';
 
 const api = window.dotaCompanion;
 
 export function Settings({ state }: { state: AppState }) {
-  const { voice, hiddenTimers } = state.preferences;
+  const { voice, hiddenTimers, reminderSeconds } = state.preferences;
   const { hotkey, hotkeyRegistered } = state.overlay;
   const hidden = new Set(hiddenTimers);
+
+  /** Saves a reminder time. Going back to the default removes the override. */
+  const setReminder = (item: TimerItem, seconds: number) => {
+    const next = { ...reminderSeconds };
+    if (seconds === item.defaultSeconds) delete next[item.id];
+    else next[item.id] = seconds;
+    void api.setPreferences({ reminderSeconds: next });
+  };
 
   const toggleTimer = (id: string) => {
     const next = new Set(hidden);
@@ -38,23 +53,49 @@ export function Settings({ state }: { state: AppState }) {
       <section className="flex flex-col gap-2">
         <Heading>Timers</Heading>
         <p className="text-zinc-400">
-          Unchecked timers don't show up and aren't read out.
+          Unchecked timers don't show up and aren't read out. The number is when
+          the reminder plays.
         </p>
         <ul className="flex flex-col gap-1">
-          {TIMER_ITEMS.map((item) => (
-            <li key={item.id}>
-              <label className="flex items-center justify-between rounded-md px-2 py-1.5 hover:bg-white/5">
-                <span>{item.label}</span>
-                <input
-                  type="checkbox"
-                  checked={!hidden.has(item.id)}
-                  onChange={() => toggleTimer(item.id)}
-                  className="size-4 accent-amber-400"
+          {TIMER_ITEMS.map((item) => {
+            const enabled = !hidden.has(item.id);
+            return (
+              <li
+                key={item.id}
+                className="flex items-center gap-2 rounded-md px-2 py-1 hover:bg-white/5"
+              >
+                <label className="flex min-w-0 flex-1 items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={enabled}
+                    onChange={() => toggleTimer(item.id)}
+                    className="size-4 shrink-0 accent-amber-400"
+                  />
+                  <span
+                    className={`truncate ${enabled ? '' : 'text-zinc-500'}`}
+                  >
+                    {item.label}
+                  </span>
+                </label>
+                <ReminderInput
+                  item={item}
+                  value={reminderSecondsFor(item.id, reminderSeconds)}
+                  disabled={!enabled}
+                  onChange={(seconds) => setReminder(item, seconds)}
                 />
-              </label>
-            </li>
-          ))}
+              </li>
+            );
+          })}
         </ul>
+        {Object.keys(reminderSeconds).length > 0 && (
+          <button
+            type="button"
+            onClick={() => void api.setPreferences({ reminderSeconds: {} })}
+            className="self-start rounded-md px-2 py-1 text-zinc-400 hover:bg-white/10 hover:text-zinc-100"
+          >
+            Reset reminder times
+          </button>
+        )}
       </section>
 
       <section className="flex flex-col gap-3">
@@ -104,5 +145,62 @@ function Heading({ children }: { children: React.ReactNode }) {
     <h2 className="text-xs font-semibold tracking-wide text-zinc-400 uppercase">
       {children}
     </h2>
+  );
+}
+
+/**
+ * Seconds field for a timer's reminder. Saves on blur or Enter, so typing
+ * "45" doesn't get clamped after the first digit.
+ */
+function ReminderInput({
+  item,
+  value,
+  disabled,
+  onChange,
+}: {
+  item: TimerItem;
+  value: number;
+  disabled: boolean;
+  onChange: (seconds: number) => void;
+}) {
+  const [draft, setDraft] = useState(String(value));
+  useEffect(() => setDraft(String(value)), [value]);
+
+  const commit = () => {
+    const parsed = Number(draft);
+    if (!Number.isFinite(parsed) || draft.trim() === '') {
+      setDraft(String(value));
+      return;
+    }
+    const seconds = clampReminderSeconds(parsed);
+    setDraft(String(seconds));
+    if (seconds !== value) onChange(seconds);
+  };
+
+  const input = (
+    <input
+      type="number"
+      inputMode="numeric"
+      min={REMINDER_LIMITS.min}
+      max={REMINDER_LIMITS.max}
+      step={5}
+      value={draft}
+      disabled={disabled}
+      aria-label={`${item.label}: reminder seconds`}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') e.currentTarget.blur();
+      }}
+      className="w-12 rounded bg-white/10 px-1.5 py-0.5 text-right font-mono tabular-nums outline-none focus:ring-1 focus:ring-amber-400 disabled:opacity-40"
+    />
+  );
+
+  return (
+    <span
+      className={`flex shrink-0 items-center gap-1 text-xs ${disabled ? 'text-zinc-600' : 'text-zinc-400'}`}
+    >
+      {item.reminder === 'every' ? <>every {input} s</> : <>{input} s before</>}
+    </span>
   );
 }
