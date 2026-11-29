@@ -2,7 +2,7 @@ import { BrowserWindow, screen } from 'electron';
 import path from 'node:path';
 import type { SettingsStore, WindowBounds } from './settings';
 
-const DEFAULT_SIZE = { width: 300, height: 480 };
+const DEFAULT_SIZE = { width: 400, height: 480 };
 
 function isVisibleOnSomeDisplay(bounds: WindowBounds): boolean {
   return screen.getAllDisplays().some(({ workArea: a }) => {

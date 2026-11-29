@@ -113,6 +113,14 @@ export const TIMINGS: readonly TimingDef[] = [
   },
 ];
 
+/** When each neutral item tier unlocks (7.42: tier 1 from the start, then 15, 30 and 50 min). */
+export const NEUTRAL_TIER_TIMES: readonly number[] = [
+  0,
+  min(15),
+  min(30),
+  min(50),
+];
+
 /** Roshan respawns 8–11 min after death. Since 7.42 the base drops 1 min per kill, down to 5 min. */
 export const ROSHAN = {
   baseMinRespawn: min(8),

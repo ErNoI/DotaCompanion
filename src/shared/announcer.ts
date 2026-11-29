@@ -7,6 +7,8 @@ export interface Announcement {
 
 const ROSHAN_LEAD = 10;
 const AEGIS_LEAD = 30;
+/** Game-clock seconds between "no TP" reminders. */
+export const TP_REMINDER_INTERVAL = 30;
 
 /**
  * Decides what to say out loud. Call `next` with every snapshot. Each event
@@ -18,6 +20,8 @@ export class Announcer {
   private said = new Set<string>();
   private matchId: string | null = null;
   private lastClock = -Infinity;
+  /** Clock second the TP slot became empty, or null while you have one. */
+  private tpMissingSince: number | null = null;
 
   next(game: GameSnapshot | null, muted: ReadonlySet<string>): Announcement[] {
     if (!game) return [];
@@ -26,6 +30,7 @@ export class Announcer {
     if (game.matchId !== this.matchId || game.clockTime < this.lastClock - 5) {
       this.said.clear();
       this.matchId = game.matchId;
+      this.tpMissingSince = null;
     }
     this.lastClock = game.clockTime;
     if (game.paused) return [];
@@ -65,6 +70,25 @@ export class Announcer {
           `Aegis expires in ${spokenSeconds(untilAegis)}`,
         );
       }
+    }
+
+    // Remind every 30 s of game time while the TP slot is empty, starting
+    // 30 s after it empties. Uses the game clock, so pauses don't count.
+    const clock = game.clockTime;
+    if (game.inProgress && clock >= 0 && !game.items.hasTeleport) {
+      this.tpMissingSince ??= clock;
+      const reminder = Math.floor(
+        (clock - this.tpMissingSince) / TP_REMINDER_INTERVAL,
+      );
+      if (reminder >= 1) {
+        consider(
+          'tp',
+          `tp@${this.tpMissingSince}#${reminder}`,
+          'Buy a TP scroll',
+        );
+      }
+    } else {
+      this.tpMissingSince = null;
     }
 
     return due;

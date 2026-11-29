@@ -60,6 +60,13 @@ describe('getUpcomingEvents', () => {
     });
   });
 
+  it('gives each bar the time between spawns, capped at the horizon', () => {
+    const byId = Object.fromEntries(
+      getUpcomingEvents(167).map((e) => [e.id, e.windowSeconds]),
+    );
+    expect(byId).toEqual({ stack: 60, lotus: 150, bounty: 150, water: 120 });
+  });
+
   it('only shows enabled timings', () => {
     const events = getUpcomingEvents(167, { enabledIds: new Set(['lotus']) });
     expect(events.map((e) => e.id)).toEqual(['lotus']);

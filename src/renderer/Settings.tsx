@@ -1,27 +1,25 @@
 import type { AppState } from '../shared/ipc';
-import { VOICE_ITEMS } from '../shared/preferences';
+import { TIMER_ITEMS } from '../shared/preferences';
 import { speak } from './useVoice';
 
 const api = window.dotaCompanion;
 
 export function Settings({ state }: { state: AppState }) {
-  const { voice } = state.preferences;
+  const { voice, hiddenTimers } = state.preferences;
   const { hotkey, hotkeyRegistered } = state.overlay;
-  const muted = new Set(voice.muted);
+  const hidden = new Set(hiddenTimers);
 
-  const toggleMuted = (id: string) => {
-    const next = new Set(muted);
+  const toggleTimer = (id: string) => {
+    const next = new Set(hidden);
     if (next.has(id)) next.delete(id);
     else next.add(id);
-    void api.setPreferences({ voice: { muted: [...next] } });
+    void api.setPreferences({ hiddenTimers: [...next] });
   };
 
   return (
     <div className="flex flex-col gap-5 text-sm">
       <section className="flex flex-col gap-2">
-        <h2 className="text-xs font-semibold tracking-wide text-zinc-400 uppercase">
-          Overlay
-        </h2>
+        <Heading>Overlay</Heading>
         <button
           type="button"
           disabled={!hotkeyRegistered}
@@ -37,10 +35,30 @@ export function Settings({ state }: { state: AppState }) {
         </p>
       </section>
 
+      <section className="flex flex-col gap-2">
+        <Heading>Timers</Heading>
+        <p className="text-zinc-400">
+          Unchecked timers don't show up and aren't read out.
+        </p>
+        <ul className="flex flex-col gap-1">
+          {TIMER_ITEMS.map((item) => (
+            <li key={item.id}>
+              <label className="flex items-center justify-between rounded-md px-2 py-1.5 hover:bg-white/5">
+                <span>{item.label}</span>
+                <input
+                  type="checkbox"
+                  checked={!hidden.has(item.id)}
+                  onChange={() => toggleTimer(item.id)}
+                  className="size-4 accent-amber-400"
+                />
+              </label>
+            </li>
+          ))}
+        </ul>
+      </section>
+
       <section className="flex flex-col gap-3">
-        <h2 className="text-xs font-semibold tracking-wide text-zinc-400 uppercase">
-          Voice
-        </h2>
+        <Heading>Voice</Heading>
         <label className="flex items-center justify-between">
           <span>Read out timers</span>
           <input
@@ -76,26 +94,15 @@ export function Settings({ state }: { state: AppState }) {
         >
           Test voice
         </button>
-
-        <ul
-          className={`flex flex-col gap-1 ${voice.enabled ? '' : 'opacity-50'}`}
-        >
-          {VOICE_ITEMS.map((item) => (
-            <li key={item.id}>
-              <label className="flex items-center justify-between rounded-md px-2 py-1.5 hover:bg-white/5">
-                <span>{item.label}</span>
-                <input
-                  type="checkbox"
-                  checked={!muted.has(item.id)}
-                  disabled={!voice.enabled}
-                  onChange={() => toggleMuted(item.id)}
-                  className="size-4 accent-amber-400"
-                />
-              </label>
-            </li>
-          ))}
-        </ul>
       </section>
     </div>
+  );
+}
+
+function Heading({ children }: { children: React.ReactNode }) {
+  return (
+    <h2 className="text-xs font-semibold tracking-wide text-zinc-400 uppercase">
+      {children}
+    </h2>
   );
 }

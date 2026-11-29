@@ -17,7 +17,14 @@ const snapshot = (
   nextDayNightSwitch: null,
   team: 'radiant',
   heroName: null,
-  items: { hasTeleport: true, neutralSlotEmpty: false, wardRestockSeconds: 0 },
+  items: {
+    hasTeleport: true,
+    teleportCooldown: 0,
+    neutralSlotEmpty: false,
+    neutralCooldown: 0,
+    neutralTier: 1,
+    wardRestockSeconds: 0,
+  },
   roshan: null,
   upcoming: getUpcomingEvents(clock),
   ...extra,
@@ -51,6 +58,44 @@ describe('Announcer', () => {
     expect(new Announcer().next(snapshot(210, { paused: true }), none)).toEqual(
       [],
     );
+  });
+
+  it('reminds every 30 s while there is no TP, and stops once you buy one', () => {
+    const a = new Announcer();
+    const noTp = (clock: number, hasTeleport = false) =>
+      a
+        .next(
+          snapshot(clock, {
+            upcoming: [],
+            items: { ...snapshot(0).items, hasTeleport },
+          }),
+          none,
+        )
+        .map((x) => x.text);
+    expect(noTp(600)).toEqual([]);
+    expect(noTp(629)).toEqual([]);
+    expect(noTp(630)).toEqual(['Buy a TP scroll']);
+    expect(noTp(645)).toEqual([]);
+    expect(noTp(660)).toEqual(['Buy a TP scroll']);
+    expect(noTp(670, true)).toEqual([]);
+    expect(noTp(680)).toEqual([]);
+    expect(noTp(710)).toEqual(['Buy a TP scroll']);
+  });
+
+  it('does not remind about TP before the horn or when muted', () => {
+    const a = new Announcer();
+    const at = (clock: number, muted = none) =>
+      a.next(
+        snapshot(clock, {
+          upcoming: [],
+          items: { ...snapshot(0).items, hasTeleport: false },
+        }),
+        muted,
+      );
+    expect(at(-60)).toEqual([]);
+    expect(at(-20)).toEqual([]);
+    expect(at(0)).toEqual([]);
+    expect(at(30, new Set(['tp']))).toEqual([]);
   });
 
   it('announces the Roshan window and Aegis expiry', () => {

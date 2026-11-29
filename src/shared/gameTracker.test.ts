@@ -27,7 +27,10 @@ describe('GameTracker with the sample payload', () => {
       heroName: 'npc_dota_hero_slardar',
       items: {
         hasTeleport: true,
+        teleportCooldown: 0,
         neutralSlotEmpty: true,
+        neutralCooldown: 0,
+        neutralTier: 1,
         wardRestockSeconds: 0,
       },
       roshan: null,
@@ -38,6 +41,24 @@ describe('GameTracker with the sample payload', () => {
       'bounty',
       'water',
     ]);
+  });
+
+  it('reads item cooldowns and the neutral tier', () => {
+    const snapshot = new GameTracker().update({
+      ...withMap({ clock_time: 1000, ward_purchase_cooldown: 74.2 }),
+      items: {
+        teleport0: { name: 'item_tpscroll', cooldown: 41.3 },
+        neutral0: { name: 'item_trickster_cloak', cooldown: 0 },
+      },
+    });
+    expect(snapshot?.items).toEqual({
+      hasTeleport: true,
+      teleportCooldown: 42,
+      neutralSlotEmpty: false,
+      neutralCooldown: 0,
+      neutralTier: 2,
+      wardRestockSeconds: 75,
+    });
   });
 
   it('returns null in the main menu', () => {

@@ -5,35 +5,41 @@ export interface VoicePreferences {
   enabled: boolean;
   /** 0–1. */
   volume: number;
-  /** Ids from VOICE_ITEMS that are muted. */
-  muted: string[];
 }
 
 export interface Preferences {
   /** When true, mouse clicks go through the overlay to the game. */
   clickThrough: boolean;
+  /** Timer ids (from TIMER_ITEMS) turned off: no bar and no voice line. */
+  hiddenTimers: string[];
   voice: VoicePreferences;
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
   clickThrough: false,
-  voice: { enabled: true, volume: 0.8, muted: [] },
+  hiddenTimers: [],
+  voice: { enabled: true, volume: 0.8 },
 };
 
-/** Everything that can be announced, in the order the settings list shows them. */
-export const VOICE_ITEMS: ReadonlyArray<{ id: string; label: string }> = [
+/** Every timer that can be turned off, in the order the settings list shows them. */
+export const TIMER_ITEMS: ReadonlyArray<{ id: string; label: string }> = [
   ...TIMINGS.map(({ id, label }) => ({ id, label })),
   { id: 'roshan', label: 'Roshan respawn window' },
-  { id: 'aegis', label: 'Aegis expiring' },
+  { id: 'aegis', label: 'Aegis expiring (voice only)' },
+  { id: 'tp', label: 'No TP scroll (every 30 s)' },
 ];
 
-/** Fills in missing fields, e.g. from a settings file written by an older version. */
-export function withDefaults(
-  saved: Partial<Preferences> | undefined,
-): Preferences {
+/** What older versions saved: the per-timer list was voice-only and lived under `voice.muted`. */
+type SavedPreferences = Partial<Omit<Preferences, 'voice'>> & {
+  voice?: Partial<VoicePreferences> & { muted?: string[] };
+};
+
+/** Fills in missing fields and carries over settings from older versions. */
+export function withDefaults(saved: SavedPreferences | undefined): Preferences {
+  const { muted, ...voice } = saved?.voice ?? {};
   return {
-    ...DEFAULT_PREFERENCES,
-    ...saved,
-    voice: { ...DEFAULT_PREFERENCES.voice, ...saved?.voice },
+    clickThrough: saved?.clickThrough ?? DEFAULT_PREFERENCES.clickThrough,
+    hiddenTimers: saved?.hiddenTimers ?? muted ?? [],
+    voice: { ...DEFAULT_PREFERENCES.voice, ...voice },
   };
 }

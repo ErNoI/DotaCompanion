@@ -3,6 +3,7 @@ import { formatClock } from '../shared/format';
 import type { GameSnapshot } from '../shared/gameTracker';
 import type { AppState, InstallResult } from '../shared/ipc';
 import { DEFAULT_PREFERENCES } from '../shared/preferences';
+import { ItemStatus } from './ItemStatus';
 import { Settings } from './Settings';
 import { useVoiceAnnouncements } from './useVoice';
 
@@ -14,6 +15,7 @@ export function App() {
   useVoiceAnnouncements(
     state?.game ?? null,
     state?.preferences.voice ?? DEFAULT_PREFERENCES.voice,
+    state?.preferences.hiddenTimers ?? DEFAULT_PREFERENCES.hiddenTimers,
   );
   const locked = state?.preferences.clickThrough ?? false;
 
@@ -28,21 +30,17 @@ export function App() {
   }, []);
 
   return (
-    <div
-      className={`flex h-screen flex-col overflow-hidden rounded-xl border text-zinc-100 shadow-2xl ${
-        locked
-          ? 'border-transparent bg-zinc-950/60'
-          : 'border-white/10 bg-zinc-950/85'
-      }`}
-    >
+    <div className="flex h-screen flex-col gap-1.5 overflow-hidden p-1.5 text-zinc-100">
       <TitleBar
         state={state}
         showSettings={showSettings}
         onToggleSettings={() => setShowSettings((v) => !v)}
       />
-      <main className="flex-1 overflow-y-auto px-4 pb-4">
+      <main className="min-h-0 flex-1 overflow-y-auto">
         {state === null ? null : showSettings && !locked ? (
-          <Settings state={state} />
+          <div className="rounded-lg bg-zinc-950/90 p-3">
+            <Settings state={state} />
+          </div>
         ) : (
           <Body state={state} />
         )}
@@ -64,7 +62,11 @@ function TitleBar({
   const locked = state?.preferences.clickThrough ?? false;
   const canLock = state?.overlay.hotkeyRegistered ?? false;
   return (
-    <header className="drag flex items-center gap-2 px-4 py-2.5">
+    <header
+      className={`drag flex shrink-0 items-center gap-2 rounded-lg px-3 py-1.5 ${
+        locked ? 'bg-zinc-950/40' : 'bg-zinc-950/80'
+      }`}
+    >
       <span
         className={`size-2 rounded-full ${connected ? 'bg-emerald-400' : 'bg-zinc-600'}`}
         title={connected ? 'Receiving data from Dota 2' : 'No data from Dota 2'}
@@ -128,7 +130,7 @@ function WindowButton(props: {
 
 function Body({ state }: { state: AppState }) {
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-1.5">
       {state.server.status === 'error' && (
         <Notice tone="error">
           Can't receive game data. {state.server.message}
@@ -139,9 +141,22 @@ function Body({ state }: { state: AppState }) {
         <GsiSetup outdated={state.gsiConfig.status === 'outdated'} />
       )}
       {state.game ? (
-        <Game game={state.game} />
+        <div className="flex items-start gap-1.5">
+          {showsItems(state.game) && (
+            <ItemStatus
+              game={state.game}
+              hiddenTimers={state.preferences.hiddenTimers}
+            />
+          )}
+          <div className="min-w-0 flex-1">
+            <Game
+              game={state.game}
+              hiddenTimers={state.preferences.hiddenTimers}
+            />
+          </div>
+        </div>
       ) : (
-        <p className="py-8 text-center text-sm text-zinc-400">
+        <p className="rounded-lg bg-zinc-950/70 px-3 py-2 text-sm text-zinc-300">
           {state.connection === 'stale'
             ? 'Dota 2 stopped sending data.'
             : 'Waiting for a Dota 2 match…'}
@@ -165,7 +180,7 @@ function GsiSetup({ outdated }: { outdated: boolean }) {
   };
 
   return (
-    <section className="flex flex-col gap-2 rounded-lg border border-amber-400/30 bg-amber-400/10 p-3 text-sm">
+    <section className="flex flex-col gap-2 rounded-lg border border-amber-400/30 bg-zinc-950/90 p-3 text-sm">
       <p>
         {outdated
           ? 'The Dota 2 config file is out of date. Reinstall it so the app gets game data.'
@@ -207,50 +222,83 @@ function GsiSetup({ outdated }: { outdated: boolean }) {
   );
 }
 
-function Game({ game }: { game: GameSnapshot }) {
+/** Items only matter once you're on the map. */
+function showsItems(game: GameSnapshot): boolean {
+  return game.inProgress || game.gameState === 'DOTA_GAMERULES_STATE_PRE_GAME';
+}
+
+interface TimerRowData {
+  id: string;
+  label: string;
+  secondsUntil: number;
+  windowSeconds: number;
+}
+
+/** Roshan as a timer row: counts down to the start of his window, then to its end. */
+function roshanRow(game: GameSnapshot): TimerRowData | null {
+  const rosh = game.roshan;
+  const clock = game.clockTime;
+  if (!rosh || clock >= rosh.latest) return null;
+  return clock < rosh.earliest
+    ? {
+        id: 'roshan',
+        label: 'Roshan',
+        secondsUntil: rosh.earliest - clock,
+        windowSeconds: rosh.earliest - rosh.killedAt,
+      }
+    : {
+        id: 'roshan',
+        label: 'Roshan may be up',
+        secondsUntil: rosh.latest - clock,
+        windowSeconds: rosh.latest - rosh.earliest,
+      };
+}
+
+function Game({
+  game,
+  hiddenTimers,
+}: {
+  game: GameSnapshot;
+  hiddenTimers: readonly string[];
+}) {
+  const hidden = new Set(hiddenTimers);
+  const rosh = roshanRow(game);
+  const rows: TimerRowData[] = [...game.upcoming, ...(rosh ? [rosh] : [])]
+    .filter((row) => !hidden.has(row.id))
+    .sort((a, b) => a.secondsUntil - b.secondsUntil);
+  if (rows.length === 0) return null;
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-baseline justify-between">
-        <span className="font-mono text-4xl font-semibold tabular-nums">
-          {formatClock(game.clockTime)}
-        </span>
-        <span className="text-sm text-zinc-400">
-          {game.daytime ? 'Day' : 'Night'}
-          {game.nextDayNightSwitch !== null &&
-            ` · ${formatClock(game.nextDayNightSwitch - game.clockTime)}`}
+    <ul className="flex flex-col gap-1.5">
+      {rows.map((row) => (
+        <TimerRow key={row.id} row={row} />
+      ))}
+    </ul>
+  );
+}
+
+/** A bar that fills as the event gets closer and goes from green through yellow to red. */
+function TimerRow({ row }: { row: TimerRowData }) {
+  const remaining = Math.min(
+    1,
+    Math.max(0, row.secondsUntil / Math.max(1, row.windowSeconds)),
+  );
+  const hue = Math.round(120 * remaining);
+  return (
+    <li className="relative overflow-hidden rounded-lg bg-zinc-950/70 text-sm shadow">
+      <div
+        className="absolute inset-y-0 left-0 transition-[width,background-color] duration-500 ease-linear"
+        style={{
+          width: `${(1 - remaining) * 100}%`,
+          backgroundColor: `hsl(${hue} 80% 42% / 0.75)`,
+        }}
+      />
+      <div className="relative flex items-center justify-between px-3 py-1.5 [text-shadow:0_1px_2px_rgb(0_0_0/0.8)]">
+        <span className="font-medium">{row.label}</span>
+        <span className="font-mono tabular-nums">
+          {formatClock(row.secondsUntil)}
         </span>
       </div>
-      <p className="text-sm text-zinc-400">
-        {game.paused ? 'Paused' : game.phaseText}
-      </p>
-
-      {game.roshan && game.clockTime < game.roshan.latest && (
-        <div className="rounded-lg bg-white/5 px-3 py-2 text-sm">
-          Roshan {formatClock(game.roshan.earliest)}–
-          {formatClock(game.roshan.latest)}
-          {game.clockTime < game.roshan.aegisExpiresAt &&
-            ` · Aegis expires ${formatClock(game.roshan.aegisExpiresAt)}`}
-        </div>
-      )}
-
-      {game.upcoming.length > 0 && (
-        <ul className="flex flex-col gap-1">
-          {game.upcoming.map((event) => (
-            <li
-              key={event.id}
-              className={`flex items-center justify-between rounded-lg px-3 py-2 text-sm ${
-                event.isSoon ? 'bg-amber-400/15 text-amber-100' : 'bg-white/5'
-              }`}
-            >
-              <span>{event.label}</span>
-              <span className="font-mono tabular-nums">
-                {formatClock(event.secondsUntil)}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+    </li>
   );
 }
 

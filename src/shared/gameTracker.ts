@@ -1,5 +1,5 @@
 import type { GameStateName, GsiPayload } from './gsi';
-import { DAY_NIGHT_CYCLE } from './timings';
+import { DAY_NIGHT_CYCLE, NEUTRAL_TIER_TIMES } from './timings';
 import {
   getUpcomingEvents,
   roshanWindow,
@@ -21,7 +21,12 @@ export interface GameSnapshot {
   heroName: string | null;
   items: {
     hasTeleport: boolean;
+    /** Seconds left on the TP scroll's cooldown. 0 when ready. */
+    teleportCooldown: number;
     neutralSlotEmpty: boolean;
+    neutralCooldown: number;
+    /** Highest neutral item tier unlocked so far (1–4). */
+    neutralTier: number;
     /** Seconds until the shop restocks observer wards. 0 means in stock. */
     wardRestockSeconds: number;
   };
@@ -104,7 +109,10 @@ export class GameTracker {
       heroName: payload.hero?.name ?? null,
       items: {
         hasTeleport: !!teleport && teleport.name !== 'empty',
+        teleportCooldown: seconds(teleport?.cooldown),
         neutralSlotEmpty: neutral === 'empty',
+        neutralCooldown: seconds(items.neutral0?.cooldown),
+        neutralTier: NEUTRAL_TIER_TIMES.filter((t) => clock >= t).length || 1,
         wardRestockSeconds: Math.max(
           0,
           Math.ceil(map.ward_purchase_cooldown ?? 0),
@@ -145,4 +153,8 @@ export class GameTracker {
       this.roshanKills.sort((a, b) => a - b);
     }
   }
+}
+
+function seconds(value: number | undefined): number {
+  return Math.max(0, Math.ceil(value ?? 0));
 }
