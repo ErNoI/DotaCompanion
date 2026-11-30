@@ -140,6 +140,9 @@ function WindowButton(props: {
 }
 
 function Body({ state }: { state: AppState }) {
+  // The setup box closes as soon as the cfg is written, so the confirmation lives here.
+  const [justInstalled, setJustInstalled] = useState(false);
+  const config = state.gsiConfig;
   return (
     <div className="flex flex-col gap-1.5">
       {state.server.status === 'error' && (
@@ -147,10 +150,16 @@ function Body({ state }: { state: AppState }) {
           Can't receive game data. {state.server.message}
         </Notice>
       )}
-      {(state.gsiConfig.status === 'missing' ||
-        state.gsiConfig.status === 'outdated') && (
-        <GsiSetup outdated={state.gsiConfig.status === 'outdated'} />
+      {(config.status === 'missing' || config.status === 'outdated') && (
+        <GsiSetup config={config} onInstalled={() => setJustInstalled(true)} />
       )}
+      {justInstalled &&
+        config.status === 'installed' &&
+        state.connection !== 'connected' && (
+          <p className="rounded-lg border border-emerald-400/30 bg-zinc-950/90 px-3 py-2 text-sm text-emerald-300">
+            All set! If Dota 2 is open, close it and start it again.
+          </p>
+        )}
       {state.game ? (
         <div className="flex flex-wrap gap-1.5">
           {showsItems(state.game) && (
@@ -164,6 +173,7 @@ function Body({ state }: { state: AppState }) {
               state.game,
               state.preferences.hiddenTimers,
               state.preferences.reminderSeconds,
+              state.preferences.stopAfterMinutes,
             )}
           />
         </div>
@@ -178,57 +188,101 @@ function Body({ state }: { state: AppState }) {
   );
 }
 
-function GsiSetup({ outdated }: { outdated: boolean }) {
+type SetupConfig = Extract<
+  AppState['gsiConfig'],
+  { status: 'missing' | 'outdated' }
+>;
+
+function GsiSetup({
+  config,
+  onInstalled,
+}: {
+  config: SetupConfig;
+  onInstalled: () => void;
+}) {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<InstallResult | null>(null);
+
+  const outdated = config.status === 'outdated';
+  const installDir = config.installDir;
+  // If the search came up empty (at startup or on Set up), picking a folder is the only way forward.
+  const found = installDir !== null && result?.status !== 'not-found';
 
   const run = async (fn: () => Promise<InstallResult>) => {
     setBusy(true);
     try {
-      setResult(await fn());
+      const next = await fn();
+      setResult(next);
+      if (next.status === 'installed') onInstalled();
     } finally {
       setBusy(false);
     }
   };
 
+  const pickFolder = () => run(api.installGsiManual);
+
   return (
     <section className="flex flex-col gap-2 rounded-lg border border-amber-400/30 bg-zinc-950/90 p-3 text-sm">
-      <p>
+      <h2 className="font-semibold text-amber-200">
+        {outdated ? 'Quick fix needed' : 'One-time setup'}
+      </h2>
+      <p className="text-zinc-300">
         {outdated
-          ? 'The Dota 2 config file is out of date. Reinstall it so the app gets game data.'
-          : 'Dota 2 needs a config file before it sends game data to this app.'}
+          ? "This app can't see your matches right now because its setup file is out of date. Update it and everything will work again."
+          : "Dota 2 shares what's happening in your match, like the game clock and your items, only with programs that have a small setup file. This adds one for this app. It doesn't change anything in your game."}
       </p>
-      <div className="flex gap-2">
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => run(api.installGsiAuto)}
-          className="rounded-md bg-amber-400 px-3 py-1.5 font-medium text-zinc-950 hover:bg-amber-300 disabled:opacity-50"
-        >
-          {outdated ? 'Reinstall' : 'Install'}
-        </button>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => run(api.installGsiManual)}
-          className="rounded-md px-3 py-1.5 text-amber-200 hover:bg-white/10 disabled:opacity-50"
-        >
-          Choose folder…
-        </button>
-      </div>
-      {result?.status === 'not-found' && (
-        <p className="text-amber-200">
-          Couldn't find Dota 2 automatically. Use "Choose folder…" and pick the
-          "dota 2 beta" folder.
-        </p>
+
+      {found ? (
+        <>
+          <p className="text-zinc-400">
+            We found Dota 2 here:
+            <span className="mt-0.5 block break-all font-mono text-xs text-zinc-200">
+              {installDir}
+            </span>
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => run(api.installGsiAuto)}
+              className="rounded-md bg-amber-400 px-3 py-1.5 font-medium text-zinc-950 hover:bg-amber-300 disabled:opacity-50"
+            >
+              {outdated ? 'Update' : 'Set up'}
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={pickFolder}
+              className="text-xs text-zinc-400 underline-offset-2 hover:text-zinc-200 hover:underline disabled:opacity-50"
+            >
+              Not the right place? Show us where it is
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="text-zinc-400">
+            We couldn't find Dota 2 on this computer. Show us where it is by
+            picking the folder called{' '}
+            <span className="text-zinc-200">dota 2 beta</span>. You'll usually
+            find it in{' '}
+            <span className="text-zinc-200">Steam › steamapps › common</span>.
+          </p>
+          <div>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={pickFolder}
+              className="rounded-md bg-amber-400 px-3 py-1.5 font-medium text-zinc-950 hover:bg-amber-300 disabled:opacity-50"
+            >
+              Find Dota 2 folder…
+            </button>
+          </div>
+        </>
       )}
+
       {result?.status === 'error' && (
         <p className="text-red-300">{result.message}</p>
-      )}
-      {result?.status === 'installed' && (
-        <p className="text-emerald-300">
-          Installed. Restart Dota 2 if it's running.
-        </p>
       )}
     </section>
   );

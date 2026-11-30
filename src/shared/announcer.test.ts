@@ -157,3 +157,19 @@ describe('Announcer', () => {
     expect(at(1672)).toEqual(['Roshan can respawn in 8 seconds']);
   });
 });
+
+describe('Announcer stop after', () => {
+  const stopPowerAt20 = (id: string, at: number) => id === 'power' && at > 1200;
+  const power = (a: Announcer, clock: number) =>
+    a
+      .next(snapshot(clock), none, undefined, stopPowerAt20)
+      .filter((x) => x.id === 'power');
+
+  it('still announces the power rune at 20:00', () => {
+    expect(power(new Announcer(), 1180)).toHaveLength(1);
+  });
+
+  it('goes quiet after the stop minute', () => {
+    expect(power(new Announcer(), 1300)).toEqual([]);
+  });
+});

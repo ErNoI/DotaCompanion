@@ -45,3 +45,18 @@ describe('dueTimers', () => {
     expect(at(1860)).toEqual([]);
   });
 });
+
+describe('dueTimers stop after', () => {
+  it('hides a timer once its stop minute has passed', () => {
+    // At 2:47 lotus (3:00) is due. Stopping lotus after 2 min hides it.
+    expect(dueTimers(game(167), [], {}, { lotus: 2 }).map((t) => t.id)).toEqual(
+      ['stack'],
+    );
+  });
+
+  it('still shows it up to the stop minute', () => {
+    expect(dueTimers(game(167), [], {}, { lotus: 3 }).map((t) => t.id)).toEqual(
+      ['stack', 'lotus'],
+    );
+  });
+});

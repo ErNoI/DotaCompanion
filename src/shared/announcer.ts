@@ -9,8 +9,13 @@ export interface Announcement {
 /** Reminder time for a timer id (see `reminderSecondsFor`). */
 export type ReminderSeconds = (id: string) => number;
 
+/** Whether a timer has gone quiet for an event at game second `at` (see `isStopped`). */
+export type Stopped = (id: string, at: number) => boolean;
+
 const defaultReminderSeconds: ReminderSeconds = (id) =>
   reminderSecondsFor(id, {});
+
+const neverStopped: Stopped = () => false;
 
 /**
  * Decides what to say out loud. Call `next` with every snapshot. Each event
@@ -29,6 +34,7 @@ export class Announcer {
     game: GameSnapshot | null,
     muted: ReadonlySet<string>,
     reminderSeconds: ReminderSeconds = defaultReminderSeconds,
+    stopped: Stopped = neverStopped,
   ): Announcement[] {
     if (!game) return [];
 
@@ -42,10 +48,11 @@ export class Announcer {
     if (game.paused) return [];
 
     const due: Announcement[] = [];
-    const consider = (id: string, key: string, text: string) => {
+    // Stopped timers count as said, like muted ones, so nothing plays late.
+    const consider = (id: string, key: string, text: string, at: number) => {
       if (this.said.has(key)) return;
       this.said.add(key);
-      if (!muted.has(id)) due.push({ id, text });
+      if (!muted.has(id) && !stopped(id, at)) due.push({ id, text });
     };
 
     for (const event of game.upcoming) {
@@ -58,6 +65,7 @@ export class Announcer {
         event.id,
         `${event.id}@${event.at}`,
         `${event.label} in ${spokenSeconds(event.secondsUntil)}`,
+        event.at,
       );
     }
 
@@ -70,6 +78,7 @@ export class Announcer {
           'roshan',
           `roshan@${rosh.earliest}`,
           `Roshan can respawn in ${spokenSeconds(untilWindow)}`,
+          rosh.earliest,
         );
       }
       const untilAegis = rosh.aegisExpiresAt - clock;
@@ -78,6 +87,7 @@ export class Announcer {
           'aegis',
           `aegis@${rosh.aegisExpiresAt}`,
           `Aegis expires in ${spokenSeconds(untilAegis)}`,
+          rosh.aegisExpiresAt,
         );
       }
     }
@@ -96,7 +106,7 @@ export class Announcer {
         reminder === 0
           ? `tp@${this.tpMissingSince}#0`
           : `tp@${this.tpMissingSince}/${interval}#${reminder}`;
-      consider('tp', key, 'Buy a TP scroll');
+      consider('tp', key, 'Buy a TP scroll', clock);
     } else {
       this.tpMissingSince = null;
     }

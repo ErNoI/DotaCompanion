@@ -13,6 +13,7 @@ import {
   checkGsiConfig,
   findDotaGameDir,
   gsiDirFor,
+  isDotaGsiDir,
   resolvePickedFolder,
   writeGsiConfig,
 } from './gsiConfig';
@@ -107,13 +108,19 @@ function configOptions() {
   return { port: GSI_PORT, token: settings.get().gsiToken };
 }
 
+/** Where the cfg goes: the folder it was last installed to, if Dota is still there, or else a fresh search. */
+async function targetGsiDir(): Promise<string | null> {
+  const saved = settings.get().gsiDir;
+  if (saved && isDotaGsiDir(saved)) return saved;
+  const gameDir = await findDotaGameDir();
+  return gameDir ? gsiDirFor(gameDir) : null;
+}
+
 async function refreshConfigStatus(): Promise<void> {
-  const gsiDir =
-    settings.get().gsiDir ??
-    (await findDotaGameDir().then((dir) => (dir ? gsiDirFor(dir) : null)));
+  const gsiDir = await targetGsiDir();
   state.gsiConfig = gsiDir
     ? checkGsiConfig(gsiDir, configOptions())
-    : { status: 'missing' };
+    : { status: 'missing', installDir: null };
   broadcast();
 }
 
@@ -136,8 +143,8 @@ function registerIpc(): void {
   ipcMain.handle(IPC.getState, () => state);
 
   ipcMain.handle(IPC.installGsiAuto, async (): Promise<InstallResult> => {
-    const gameDir = await findDotaGameDir();
-    return gameDir ? install(gsiDirFor(gameDir)) : { status: 'not-found' };
+    const gsiDir = await targetGsiDir();
+    return gsiDir ? install(gsiDir) : { status: 'not-found' };
   });
 
   ipcMain.handle(IPC.installGsiManual, async (): Promise<InstallResult> => {
@@ -156,7 +163,7 @@ function registerIpc(): void {
       return {
         status: 'error',
         message:
-          'That folder isn\'t a Dota 2 install. Pick the "dota 2 beta" folder.',
+          'That doesn\'t look like the Dota 2 folder. Try the folder called "dota 2 beta".',
       };
     }
     return install(gsiDir);

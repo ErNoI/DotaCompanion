@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Announcer } from '../shared/announcer';
 import type { GameSnapshot } from '../shared/gameTracker';
 import {
+  isStopped,
   reminderSecondsFor,
   TIMER_ITEMS,
   type Preferences,
@@ -30,12 +31,16 @@ export function useVoiceAnnouncements(
   }, [preferences.voice.enabled]);
 
   useEffect(() => {
-    const { voice, hiddenTimers, reminderSeconds } = preferences;
+    const { voice, hiddenTimers, reminderSeconds, stopAfterMinutes } =
+      preferences;
     // Keep feeding the announcer when voice is off, so turning it back on
     // doesn't read out events that are already counting down.
     const silenced = voice.enabled ? new Set(hiddenTimers) : ALL_IDS;
-    const due = announcer.current.next(game, silenced, (id) =>
-      reminderSecondsFor(id, reminderSeconds),
+    const due = announcer.current.next(
+      game,
+      silenced,
+      (id) => reminderSecondsFor(id, reminderSeconds),
+      (id, at) => isStopped(id, at, stopAfterMinutes),
     );
     for (const { text } of due) speak(text, voice.volume);
   }, [game, preferences]);

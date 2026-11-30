@@ -105,6 +105,27 @@ export function gsiDirFor(dotaGameDir: string): string {
   return path.join(dotaGameDir, 'cfg', 'gamestate_integration');
 }
 
+/** The "dota 2 beta" folder a gamestate_integration folder belongs to. Easier to recognise than the full path. */
+export function installDirFor(gsiDir: string): string {
+  return path.resolve(gsiDir, '..', '..', '..', '..');
+}
+
+/**
+ * Whether a saved gamestate_integration folder still belongs to a Dota install.
+ * False after Dota is moved or uninstalled, so the app searches again
+ * instead of writing the cfg into a folder Dota no longer reads.
+ */
+export function isDotaGsiDir(
+  gsiDir: string,
+  exists: (p: string) => boolean = fs.existsSync,
+): boolean {
+  const gameDir = path.dirname(path.dirname(gsiDir));
+  return (
+    exists(path.join(gameDir, 'cfg')) &&
+    exists(path.join(gameDir, 'gameinfo.gi'))
+  );
+}
+
 /**
  * Works out the gamestate_integration folder from a folder the user picked.
  * Accepts the Dota install folder or any folder inside it on the way down,
@@ -150,8 +171,8 @@ export function writeGsiConfig(
 }
 
 export type ConfigCheck =
-  | { status: 'missing' }
-  | { status: 'outdated'; path: string }
+  | { status: 'missing'; installDir: string | null }
+  | { status: 'outdated'; path: string; installDir: string }
   | { status: 'installed'; path: string };
 
 export function checkGsiConfig(
@@ -163,8 +184,8 @@ export function checkGsiConfig(
     const contents = fs.readFileSync(file, 'utf8');
     return contents === buildGsiConfig(options)
       ? { status: 'installed', path: file }
-      : { status: 'outdated', path: file };
+      : { status: 'outdated', path: file, installDir: installDirFor(gsiDir) };
   } catch {
-    return { status: 'missing' };
+    return { status: 'missing', installDir: installDirFor(gsiDir) };
   }
 }

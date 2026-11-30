@@ -1,5 +1,5 @@
 import type { GameSnapshot } from '../shared/gameTracker';
-import { reminderSecondsFor } from '../shared/preferences';
+import { isStopped, reminderSecondsFor } from '../shared/preferences';
 import bountyIcon from './assets/bounty.png';
 import lotusIcon from './assets/Lotus.png';
 import powerIcon from './assets/PowerRune.png';
@@ -8,12 +8,14 @@ import token2 from './assets/Token2.png';
 import token3 from './assets/Token3.png';
 import token4 from './assets/Token4.png';
 import tormentorIcon from './assets/Tormentor.png';
+import waterIcon from './assets/WaterRune.webp';
 import wisdomIcon from './assets/wisdom.png';
 import { Tile, urgencyColor } from './Tile';
 
 /** Icons from the old app. Timers without one show a short word instead. */
 const ICONS: Record<string, string> = {
   bounty: bountyIcon,
+  water: waterIcon,
   power: powerIcon,
   wisdom: wisdomIcon,
   lotus: lotusIcon,
@@ -25,7 +27,6 @@ const ICONS: Record<string, string> = {
 };
 
 const TEXT: Record<string, string> = {
-  water: 'Water runes',
   roshan: 'Roshan',
 };
 
@@ -39,17 +40,20 @@ interface DueTimer {
 
 /**
  * Timers inside their reminder window (the "s before" number in settings),
- * soonest first. Everything else stays hidden.
+ * soonest first. Everything else stays hidden, including timers past their
+ * "stop after" minute.
  */
 export function dueTimers(
   game: GameSnapshot,
   hiddenTimers: readonly string[],
   reminderSeconds: Readonly<Record<string, number>>,
+  stopAfterMinutes: Readonly<Record<string, number>> = {},
 ): DueTimer[] {
   const hidden = new Set(hiddenTimers);
   const due: DueTimer[] = [];
 
   for (const event of game.upcoming) {
+    if (isStopped(event.id, event.at, stopAfterMinutes)) continue;
     const window = reminderSecondsFor(event.id, reminderSeconds);
     if (event.secondsUntil <= window) {
       due.push({
@@ -65,7 +69,11 @@ export function dueTimers(
   // down to the latest respawn) while he may be alive.
   const rosh = game.roshan;
   const clock = game.clockTime;
-  if (rosh && clock < rosh.latest) {
+  if (
+    rosh &&
+    clock < rosh.latest &&
+    !isStopped('roshan', rosh.earliest, stopAfterMinutes)
+  ) {
     const window = reminderSecondsFor('roshan', reminderSeconds);
     if (clock >= rosh.earliest) {
       due.push({

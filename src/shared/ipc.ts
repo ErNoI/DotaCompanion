@@ -18,9 +18,10 @@ export interface AppState {
     | { status: 'error'; port: number; message: string };
   gsiConfig:
     | { status: 'unknown' }
-    | { status: 'missing' }
+    /** `installDir` is the "dota 2 beta" folder the app found, or null if it found none. */
+    | { status: 'missing'; installDir: string | null }
     /** The file exists but has a different port or token, so Dota posts to the wrong place. */
-    | { status: 'outdated'; path: string }
+    | { status: 'outdated'; path: string; installDir: string }
     | { status: 'installed'; path: string };
   /** Whether Dota is sending data. Changes to stale after a minute with no data. */
   connection: 'waiting' | 'connected' | 'stale';

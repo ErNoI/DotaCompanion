@@ -15,3 +15,10 @@ body {
 .no-drag {
   -webkit-app-region: no-drag;
 }
+
+/* The number fields are too narrow for Chromium's up/down arrows, which cover the value. Typing, arrow keys and the wheel still work. */
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}

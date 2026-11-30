@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react';
 import type { AppState } from '../shared/ipc';
 import {
   clampReminderSeconds,
+  clampStopAfterMinutes,
   REMINDER_LIMITS,
   reminderSecondsFor,
+  STOP_AFTER_LIMITS,
   TIMER_ITEMS,
   type TimerItem,
 } from '../shared/preferences';
@@ -12,7 +14,8 @@ import { speak } from './useVoice';
 const api = window.dotaCompanion;
 
 export function Settings({ state }: { state: AppState }) {
-  const { voice, hiddenTimers, reminderSeconds } = state.preferences;
+  const { voice, hiddenTimers, reminderSeconds, stopAfterMinutes } =
+    state.preferences;
   const { hotkey, hotkeyRegistered } = state.overlay;
   const hidden = new Set(hiddenTimers);
 
@@ -23,6 +26,18 @@ export function Settings({ state }: { state: AppState }) {
     else next[item.id] = seconds;
     void api.setPreferences({ reminderSeconds: next });
   };
+
+  /** Saves a stop minute. null means the timer runs all game. */
+  const setStopAfter = (item: TimerItem, minutes: number | null) => {
+    const next = { ...stopAfterMinutes };
+    if (minutes === null) delete next[item.id];
+    else next[item.id] = minutes;
+    void api.setPreferences({ stopAfterMinutes: next });
+  };
+
+  const changed =
+    Object.keys(reminderSeconds).length > 0 ||
+    Object.keys(stopAfterMinutes).length > 0;
 
   const toggleTimer = (id: string) => {
     const next = new Set(hidden);
@@ -53,8 +68,9 @@ export function Settings({ state }: { state: AppState }) {
       <section className="flex flex-col gap-2">
         <Heading>Timers</Heading>
         <p className="text-zinc-400">
-          Unchecked timers never show up or play. The number is when the icon
-          appears and the voice reminder plays.
+          Unchecked timers never show up or play. The seconds are how early the
+          icon appears and the voice reminder plays. Fill in "stop after" to
+          drop a timer later in the game, or leave it empty to keep it all game.
         </p>
         <ul className="flex flex-col gap-1">
           {TIMER_ITEMS.map((item) => {
@@ -62,9 +78,9 @@ export function Settings({ state }: { state: AppState }) {
             return (
               <li
                 key={item.id}
-                className="flex items-center gap-2 rounded-md px-2 py-1 hover:bg-white/5"
+                className="flex flex-col gap-1 rounded-md px-2 py-1 hover:bg-white/5"
               >
-                <label className="flex min-w-0 flex-1 items-center gap-2">
+                <label className="flex min-w-0 items-center gap-2">
                   <input
                     type="checkbox"
                     checked={enabled}
@@ -77,23 +93,38 @@ export function Settings({ state }: { state: AppState }) {
                     {item.label}
                   </span>
                 </label>
-                <ReminderInput
-                  item={item}
-                  value={reminderSecondsFor(item.id, reminderSeconds)}
-                  disabled={!enabled}
-                  onChange={(seconds) => setReminder(item, seconds)}
-                />
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pl-6">
+                  <ReminderInput
+                    item={item}
+                    value={reminderSecondsFor(item.id, reminderSeconds)}
+                    disabled={!enabled}
+                    onChange={(seconds) => setReminder(item, seconds)}
+                  />
+                  {item.canStop && (
+                    <StopAfterInput
+                      item={item}
+                      value={stopAfterMinutes[item.id] ?? null}
+                      disabled={!enabled}
+                      onChange={(minutes) => setStopAfter(item, minutes)}
+                    />
+                  )}
+                </div>
               </li>
             );
           })}
         </ul>
-        {Object.keys(reminderSeconds).length > 0 && (
+        {changed && (
           <button
             type="button"
-            onClick={() => void api.setPreferences({ reminderSeconds: {} })}
+            onClick={() =>
+              void api.setPreferences({
+                reminderSeconds: {},
+                stopAfterMinutes: {},
+              })
+            }
             className="self-start rounded-md px-2 py-1 text-zinc-400 hover:bg-white/10 hover:text-zinc-100"
           >
-            Reset reminder times
+            Reset times to default
           </button>
         )}
       </section>
@@ -208,6 +239,68 @@ function ReminderInput({
       className={`flex shrink-0 items-center gap-1 text-xs ${disabled ? 'text-zinc-600' : 'text-zinc-400'}`}
     >
       {item.reminder === 'every' ? <>every {input} s</> : <>{input} s before</>}
+    </span>
+  );
+}
+
+/**
+ * Game minute after which a timer stops. Empty means it runs all game.
+ * Saves on blur or Enter, like the reminder field.
+ */
+function StopAfterInput({
+  item,
+  value,
+  disabled,
+  onChange,
+}: {
+  item: TimerItem;
+  value: number | null;
+  disabled: boolean;
+  onChange: (minutes: number | null) => void;
+}) {
+  const shown = value === null ? '' : String(value);
+  const [draft, setDraft] = useState(shown);
+  useEffect(() => setDraft(shown), [shown]);
+
+  const commit = () => {
+    if (draft.trim() === '') {
+      if (value !== null) onChange(null);
+      return;
+    }
+    const parsed = Number(draft);
+    if (!Number.isFinite(parsed)) {
+      setDraft(shown);
+      return;
+    }
+    const minutes = clampStopAfterMinutes(parsed);
+    setDraft(String(minutes));
+    if (minutes !== value) onChange(minutes);
+  };
+
+  return (
+    <span
+      className={`flex shrink-0 items-center gap-1 text-xs ${disabled ? 'text-zinc-600' : 'text-zinc-400'}`}
+    >
+      stop after
+      <input
+        type="number"
+        inputMode="numeric"
+        min={STOP_AFTER_LIMITS.min}
+        max={STOP_AFTER_LIMITS.max}
+        step={5}
+        value={draft}
+        placeholder="–"
+        disabled={disabled}
+        aria-label={`${item.label}: stop after this many minutes, empty for all game`}
+        title="Empty: keep this timer all game"
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') e.currentTarget.blur();
+        }}
+        className="w-12 rounded bg-white/10 px-1.5 py-0.5 text-right font-mono tabular-nums outline-none placeholder:text-zinc-500 focus:ring-1 focus:ring-amber-400 disabled:opacity-40"
+      />
+      min
     </span>
   );
 }

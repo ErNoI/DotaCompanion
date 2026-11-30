@@ -2,6 +2,8 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   buildGsiConfig,
+  installDirFor,
+  isDotaGsiDir,
   parseLibraryFolders,
   resolvePickedFolder,
 } from './gsiConfig';
@@ -68,5 +70,30 @@ describe('resolvePickedFolder', () => {
 
   it('rejects unrelated folders', () => {
     expect(resolvePickedFolder(path.normalize('C:/Users'), exists)).toBeNull();
+  });
+});
+
+describe('installDirFor / isDotaGsiDir', () => {
+  const installDir = path.normalize(
+    'D:/SteamLibrary/steamapps/common/dota 2 beta',
+  );
+  const gameDir = path.join(installDir, 'game', 'dota');
+  const gsiDir = path.join(gameDir, 'cfg', 'gamestate_integration');
+  const existing = new Set([
+    path.join(gameDir, 'cfg'),
+    path.join(gameDir, 'gameinfo.gi'),
+  ]);
+  const exists = (p: string) => existing.has(path.normalize(p));
+
+  it('gives the "dota 2 beta" folder for a gamestate_integration folder', () => {
+    expect(installDirFor(gsiDir)).toBe(path.resolve(installDir));
+  });
+
+  it('accepts a folder inside a Dota install', () => {
+    expect(isDotaGsiDir(gsiDir, exists)).toBe(true);
+  });
+
+  it('rejects a saved folder whose Dota install is gone', () => {
+    expect(isDotaGsiDir(gsiDir, () => false)).toBe(false);
   });
 });
