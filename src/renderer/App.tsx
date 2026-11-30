@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import type { GameSnapshot } from '../shared/gameTracker';
 import type { AppState, InstallResult } from '../shared/ipc';
 import { DEFAULT_PREFERENCES } from '../shared/preferences';
-import { ItemTiles } from './ItemStatus';
+import logo from './assets/logo.png';
+import { ItemBar, itemSlots } from './ItemStatus';
+import { PREVIEW_SECONDS, PreviewTiles } from './PreviewTiles';
 import { Settings } from './Settings';
 import { dueTimers, TimerTiles } from './TimerTiles';
 import { useVoiceAnnouncements } from './useVoice';
@@ -12,6 +14,10 @@ const api = window.dotaCompanion;
 export function App() {
   const [state, setState] = useState<AppState | null>(null);
   const [showSettings, setShowSettings] = useState(false);
+  const [preview, setPreview] = useState<{
+    count: number;
+    startedAt: number;
+  } | null>(null);
   useVoiceAnnouncements(
     state?.game ?? null,
     state?.preferences ?? DEFAULT_PREFERENCES,
@@ -28,18 +34,44 @@ export function App() {
     };
   }, []);
 
+  // The preview closes itself, so it never lingers into a real match.
+  useEffect(() => {
+    if (!preview) return;
+    const id = window.setTimeout(
+      () => setPreview(null),
+      PREVIEW_SECONDS * 1000,
+    );
+    return () => window.clearTimeout(id);
+  }, [preview]);
+
+  const startPreview = (count: number) => {
+    setShowSettings(false);
+    setPreview({ count, startedAt: Date.now() });
+  };
+
   return (
     <div className="flex h-screen flex-col gap-1.5 overflow-hidden p-1.5 text-zinc-100">
       <TitleBar
         state={state}
         showSettings={showSettings}
-        onToggleSettings={() => setShowSettings((v) => !v)}
+        onToggleSettings={() => {
+          setPreview(null);
+          setShowSettings((v) => !v);
+        }}
       />
       <main className="min-h-0 flex-1 overflow-y-auto">
         {state === null ? null : showSettings && !locked ? (
           <div className="rounded-lg bg-zinc-950/90 p-3">
-            <Settings state={state} />
+            <Settings state={state} onPreview={startPreview} />
           </div>
+        ) : preview ? (
+          <PreviewTiles
+            count={preview.count}
+            startedAt={preview.startedAt}
+            hiddenTimers={state.preferences.hiddenTimers}
+            supportMode={state.preferences.supportMode}
+            onStop={() => setPreview(null)}
+          />
         ) : (
           <Body state={state} />
         )}
@@ -66,13 +98,14 @@ function TitleBar({
         locked ? 'bg-zinc-950/40' : 'bg-zinc-950/80'
       }`}
     >
+      <img src={logo} alt="" className="-my-1 size-6 shrink-0" />
+      <span className="text-xs font-semibold tracking-wide text-zinc-400">
+        DotaCompanion
+      </span>
       <span
         className={`size-2 rounded-full ${connected ? 'bg-emerald-400' : 'bg-zinc-600'}`}
         title={connected ? 'Receiving data from Dota 2' : 'No data from Dota 2'}
       />
-      <span className="text-xs font-semibold tracking-wide text-zinc-400">
-        DotaCompanion
-      </span>
       {state && !state.preferences.voice.enabled && (
         <button
           type="button"
@@ -84,6 +117,9 @@ function TitleBar({
           <MutedIcon />
           Muted
         </button>
+      )}
+      {state && (
+        <SupportToggle on={state.preferences.supportMode} locked={locked} />
       )}
       {locked ? (
         <span className="ml-auto text-xs text-zinc-500">
@@ -115,6 +151,32 @@ function TitleBar({
         </div>
       )}
     </header>
+  );
+}
+
+/** Switches support item reminders (wards, sentries, smoke) on or off. */
+function SupportToggle({ on, locked }: { on: boolean; locked: boolean }) {
+  // While locked the overlay can't be clicked, so only show it when it's on.
+  if (locked && !on) return null;
+  return (
+    <button
+      type="button"
+      disabled={locked}
+      aria-pressed={on}
+      onClick={() => void api.setPreferences({ supportMode: !on })}
+      title={
+        on
+          ? 'Support mode on: reminders for wards, sentries and smoke. Click to turn off.'
+          : 'Support mode off. Click to get reminders for wards, sentries and smoke.'
+      }
+      className={`no-drag rounded-full px-2 py-0.5 text-xs font-medium ${
+        on
+          ? 'bg-amber-400/20 text-amber-200 enabled:hover:bg-amber-400/30'
+          : 'text-zinc-500 enabled:hover:bg-white/10 enabled:hover:text-zinc-300'
+      }`}
+    >
+      Support
+    </button>
   );
 }
 
@@ -161,21 +223,31 @@ function Body({ state }: { state: AppState }) {
           </p>
         )}
       {state.game ? (
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex items-start justify-between gap-1.5">
+          {/* Left column, what you're missing: fixed spots, so each item is always in the same place. */}
           {showsItems(state.game) && (
-            <ItemTiles
-              game={state.game}
-              hiddenTimers={state.preferences.hiddenTimers}
+            <ItemBar
+              slots={itemSlots(
+                state.game.items,
+                state.preferences.hiddenTimers,
+                state.preferences.supportMode,
+              )}
             />
           )}
-          <TimerTiles
-            timers={dueTimers(
-              state.game,
-              state.preferences.hiddenTimers,
-              state.preferences.reminderSeconds,
-              state.preferences.stopAfterMinutes,
-            )}
-          />
+          {/* Right side, what's happening: timers, soonest first. */}
+          <section
+            aria-label="Upcoming"
+            className="flex min-w-0 flex-1 flex-wrap content-start justify-end gap-1.5"
+          >
+            <TimerTiles
+              timers={dueTimers(
+                state.game,
+                state.preferences.hiddenTimers,
+                state.preferences.reminderSeconds,
+                state.preferences.stopAfterMinutes,
+              )}
+            />
+          </section>
         </div>
       ) : (
         <p className="rounded-lg bg-zinc-950/70 px-3 py-2 text-sm text-zinc-300">

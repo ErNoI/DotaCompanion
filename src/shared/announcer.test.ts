@@ -20,6 +20,8 @@ const snapshot = (
   items: {
     hasTeleport: true,
     hasObserverWard: false,
+    hasSentryWard: false,
+    hasSmoke: false,
     teleportCooldown: 0,
     neutralSlotEmpty: false,
     neutralCooldown: 0,
@@ -35,24 +37,32 @@ const none = new Set<string>();
 
 describe('Announcer', () => {
   it('announces an event once when it enters its lead time', () => {
+    // Bounty runes at 4:00 remind 20 s before by default.
     const a = new Announcer();
-    expect(a.next(snapshot(205), none).map((x) => x.text)).toEqual([]);
-    expect(a.next(snapshot(210), none).map((x) => x.text)).toEqual([
-      'Bounty runes in 30 seconds',
-    ]);
-    expect(a.next(snapshot(211), none)).toEqual([]);
+    const bounty = (clock: number) =>
+      a
+        .next(snapshot(clock), none)
+        .filter((x) => x.id === 'bounty')
+        .map((x) => x.text);
+    expect(bounty(215)).toEqual([]);
+    expect(bounty(220)).toEqual(['Bounty runes in 20 seconds']);
+    expect(bounty(221)).toEqual([]);
   });
 
   it('skips muted events and does not announce them after unmuting', () => {
     const a = new Announcer();
-    expect(a.next(snapshot(210), new Set(['bounty']))).toEqual([]);
-    expect(a.next(snapshot(212), none)).toEqual([]);
+    const muted = new Set(['bounty', 'water']);
+    expect(a.next(snapshot(220), muted)).toEqual([]);
+    expect(a.next(snapshot(222), none)).toEqual([]);
   });
 
   it('starts over in a new match', () => {
     const a = new Announcer();
-    a.next(snapshot(210), none);
-    expect(a.next(snapshot(210, { matchId: '2' }), none)).toHaveLength(1);
+    const first = a.next(snapshot(220), none);
+    expect(first.length).toBeGreaterThan(0);
+    expect(a.next(snapshot(220, { matchId: '2' }), none)).toHaveLength(
+      first.length,
+    );
   });
 
   it('stays quiet while paused', () => {

@@ -23,6 +23,10 @@ export interface GameSnapshot {
     hasTeleport: boolean;
     /** Carrying observer wards (inventory or backpack, including the combined ward stack). */
     hasObserverWard: boolean;
+    /** Carrying sentry wards, counted the same way as observers. */
+    hasSentryWard: boolean;
+    /** Carrying Smoke of Deceit (inventory or backpack). */
+    hasSmoke: boolean;
     /** Seconds left on the TP scroll's cooldown. 0 when ready. */
     teleportCooldown: number;
     neutralSlotEmpty: boolean;
@@ -55,6 +59,10 @@ const OBSERVER_WARD_ITEMS = new Set([
   'item_ward_observer',
   'item_ward_dispenser',
 ]);
+
+const SENTRY_WARD_ITEMS = new Set(['item_ward_sentry', 'item_ward_dispenser']);
+
+const SMOKE_ITEMS = new Set(['item_smoke_of_deceit']);
 
 const TIMER_STATES = new Set<string>([
   'DOTA_GAMERULES_STATE_PRE_GAME',
@@ -98,6 +106,8 @@ export class GameTracker {
     this.recordRoshanKills(payload, clock);
 
     const items = payload.items ?? {};
+    const carries = (names: ReadonlySet<string>) =>
+      CARRIED_SLOTS.some((slot) => names.has(items[slot]?.name ?? ''));
     const neutral = items.neutral0?.name ?? 'empty';
     const teleport = items.teleport0;
     const team = payload.player?.team_name;
@@ -120,9 +130,9 @@ export class GameTracker {
       heroName: payload.hero?.name ?? null,
       items: {
         hasTeleport: !!teleport && teleport.name !== 'empty',
-        hasObserverWard: CARRIED_SLOTS.some((slot) =>
-          OBSERVER_WARD_ITEMS.has(items[slot]?.name ?? ''),
-        ),
+        hasObserverWard: carries(OBSERVER_WARD_ITEMS),
+        hasSentryWard: carries(SENTRY_WARD_ITEMS),
+        hasSmoke: carries(SMOKE_ITEMS),
         teleportCooldown: seconds(teleport?.cooldown),
         neutralSlotEmpty: neutral === 'empty',
         neutralCooldown: seconds(items.neutral0?.cooldown),

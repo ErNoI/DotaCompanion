@@ -11,6 +11,7 @@ export function Tile({
   countdown,
   borderColor,
   dim = false,
+  size = 'large',
 }: {
   icon?: string;
   /** Shown instead of an icon. Keep it to a word or two. */
@@ -19,20 +20,28 @@ export function Tile({
   label: string;
   countdown?: number;
   borderColor: string;
+  /** Grey and faded, for an item slot you don't need to act on. */
   dim?: boolean;
+  /** 'small' is for the fixed item slots, so they read differently from timers. */
+  size?: 'large' | 'small';
 }) {
+  const small = size === 'small';
   return (
     <div
       title={label}
       aria-label={label}
-      className="relative size-24 shrink-0 overflow-hidden rounded-xl border-4 bg-zinc-950/80 shadow transition-[border-color] duration-500"
+      className={`relative shrink-0 overflow-hidden bg-zinc-950/80 shadow transition-[border-color,opacity] duration-500 ${
+        small
+          ? 'size-16 rounded-lg border-[3px]'
+          : 'size-24 rounded-xl border-4'
+      } ${dim ? 'opacity-35' : ''}`}
       style={{ borderColor }}
     >
       {icon ? (
         <img
           src={icon}
           alt=""
-          className={`size-full object-cover ${dim ? 'opacity-60' : ''}`}
+          className={`size-full object-cover ${dim ? 'grayscale' : ''}`}
         />
       ) : (
         <span className="grid size-full place-items-center px-1 text-center text-base leading-tight font-semibold">
@@ -40,7 +49,11 @@ export function Tile({
         </span>
       )}
       {countdown !== undefined && (
-        <span className="absolute inset-x-0 bottom-0 bg-black/70 py-0.5 text-center font-mono text-xl font-bold tabular-nums">
+        <span
+          className={`absolute inset-x-0 bottom-0 bg-black/70 py-0.5 text-center font-mono font-bold tabular-nums ${
+            small ? 'text-sm' : 'text-xl'
+          }`}
+        >
           {countdown >= 60 ? formatClock(countdown) : Math.ceil(countdown)}
         </span>
       )}

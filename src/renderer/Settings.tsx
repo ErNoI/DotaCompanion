@@ -6,16 +6,26 @@ import {
   REMINDER_LIMITS,
   reminderSecondsFor,
   STOP_AFTER_LIMITS,
+  stopAfterFor,
   TIMER_ITEMS,
   type TimerItem,
 } from '../shared/preferences';
+import { PREVIEW_SECONDS, SAMPLE_TIMERS } from './PreviewTiles';
 import { speak } from './useVoice';
 
 const api = window.dotaCompanion;
 
-export function Settings({ state }: { state: AppState }) {
+export function Settings({
+  state,
+  onPreview,
+}: {
+  state: AppState;
+  /** Closes settings and shows this many sample icons. */
+  onPreview: (count: number) => void;
+}) {
   const { voice, hiddenTimers, reminderSeconds, stopAfterMinutes } =
     state.preferences;
+  const [previewCount, setPreviewCount] = useState(5);
   const { hotkey, hotkeyRegistered } = state.overlay;
   const hidden = new Set(hiddenTimers);
 
@@ -27,10 +37,10 @@ export function Settings({ state }: { state: AppState }) {
     void api.setPreferences({ reminderSeconds: next });
   };
 
-  /** Saves a stop minute. null means the timer runs all game. */
+  /** Saves a stop minute (null: all game). Going back to the default removes the override. */
   const setStopAfter = (item: TimerItem, minutes: number | null) => {
     const next = { ...stopAfterMinutes };
-    if (minutes === null) delete next[item.id];
+    if (minutes === item.defaultStopAfter) delete next[item.id];
     else next[item.id] = minutes;
     void api.setPreferences({ stopAfterMinutes: next });
   };
@@ -63,6 +73,54 @@ export function Settings({ state }: { state: AppState }) {
             ? `Press ${hotkey} to lock or unlock at any time, even in game.`
             : `${hotkey} is used by another app, so locking is turned off.`}
         </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <span>Show</span>
+          <select
+            value={previewCount}
+            onChange={(e) => setPreviewCount(Number(e.target.value))}
+            aria-label="How many icons to preview"
+            className="rounded bg-white/10 px-1.5 py-0.5 outline-none focus:ring-1 focus:ring-amber-400"
+          >
+            {SAMPLE_TIMERS.map((_, i) => (
+              <option key={i} value={i + 1} className="bg-zinc-900">
+                {i + 1}
+              </option>
+            ))}
+          </select>
+          <span>sample notifications</span>
+          <button
+            type="button"
+            onClick={() => onPreview(previewCount)}
+            className="rounded-md bg-white/10 px-3 py-1.5 hover:bg-white/15"
+          >
+            Preview
+          </button>
+        </div>
+        <p className="text-zinc-400">
+          Shows your item slots and that many notifications over your game for{' '}
+          {PREVIEW_SECONDS} seconds.
+        </p>
+      </section>
+
+      <section className="flex flex-col gap-2">
+        <Heading>Support mode</Heading>
+        <label className="flex items-center justify-between gap-3">
+          <span>
+            Remind me to carry wards, sentries and smoke
+            <span className="block text-xs text-zinc-400">
+              Turn on when you play support. You can also click "Support" at the
+              top.
+            </span>
+          </span>
+          <input
+            type="checkbox"
+            checked={state.preferences.supportMode}
+            onChange={(e) =>
+              void api.setPreferences({ supportMode: e.target.checked })
+            }
+            className="size-4 shrink-0 accent-amber-400"
+          />
+        </label>
       </section>
 
       <section className="flex flex-col gap-2">
@@ -103,7 +161,7 @@ export function Settings({ state }: { state: AppState }) {
                   {item.canStop && (
                     <StopAfterInput
                       item={item}
-                      value={stopAfterMinutes[item.id] ?? null}
+                      value={stopAfterFor(item.id, stopAfterMinutes)}
                       disabled={!enabled}
                       onChange={(minutes) => setStopAfter(item, minutes)}
                     />
@@ -168,7 +226,7 @@ export function Settings({ state }: { state: AppState }) {
         </label>
         <button
           type="button"
-          onClick={() => speak('Bounty runes in 30 seconds', voice.volume)}
+          onClick={() => speak('Bounty runes in 20 seconds', voice.volume)}
           className="self-start rounded-md bg-white/10 px-3 py-1.5 hover:bg-white/15"
         >
           Test voice

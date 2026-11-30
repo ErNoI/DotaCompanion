@@ -28,6 +28,8 @@ describe('GameTracker with the sample payload', () => {
       items: {
         hasTeleport: true,
         hasObserverWard: false,
+        hasSentryWard: false,
+        hasSmoke: false,
         teleportCooldown: 0,
         neutralSlotEmpty: true,
         neutralCooldown: 0,
@@ -55,6 +57,8 @@ describe('GameTracker with the sample payload', () => {
     expect(snapshot?.items).toEqual({
       hasTeleport: true,
       hasObserverWard: false,
+      hasSentryWard: false,
+      hasSmoke: false,
       teleportCooldown: 42,
       neutralSlotEmpty: false,
       neutralCooldown: 0,
@@ -72,6 +76,17 @@ describe('GameTracker with the sample payload', () => {
     expect(wardsIn('slot0', 'item_ward_dispenser')).toBe(true);
     expect(wardsIn('slot0', 'item_ward_sentry')).toBe(false);
     expect(wardsIn('stash0', 'item_ward_observer')).toBe(false);
+  });
+
+  it('sees sentry wards and smoke the same way', () => {
+    const itemsIn = (slot: string, name: string) =>
+      new GameTracker().update({ ...inGame, items: { [slot]: { name } } })
+        ?.items;
+    expect(itemsIn('slot3', 'item_ward_sentry')?.hasSentryWard).toBe(true);
+    expect(itemsIn('slot0', 'item_ward_dispenser')?.hasSentryWard).toBe(true);
+    expect(itemsIn('slot0', 'item_ward_observer')?.hasSentryWard).toBe(false);
+    expect(itemsIn('slot8', 'item_smoke_of_deceit')?.hasSmoke).toBe(true);
+    expect(itemsIn('stash0', 'item_smoke_of_deceit')?.hasSmoke).toBe(false);
   });
 
   it('returns null in the main menu', () => {

@@ -1,40 +1,104 @@
 import type { GameSnapshot } from '../shared/gameTracker';
+import sentryIcon from './assets/SentryWard.webp';
+import smokeIcon from './assets/smoke.webp';
 import tpIcon from './assets/TP.png';
 import wardIcon from './assets/Ward.jpg';
 import { Tile } from './Tile';
 
+/** 'ok': you have it. 'missing': go buy it. 'restock': missing, but the shop is sold out for now. */
+export type SlotState = 'ok' | 'missing' | 'restock';
+
+export interface ItemSlot {
+  id: 'tp' | 'observer' | 'sentry' | 'smoke';
+  icon: string;
+  label: string;
+  state: SlotState;
+  /** Seconds until the shop restocks, for 'restock'. */
+  countdown?: number;
+}
+
+const BORDER: Record<SlotState, string> = {
+  ok: 'transparent',
+  missing: 'rgb(239 68 68)',
+  restock: 'rgb(251 191 36)',
+};
+
 /**
- * Item reminder tiles. Each one only appears when you should act on it:
- * wards when the shop has them in stock and you carry none, TP when you
- * don't have one.
+ * The fixed item slots, always in the same order so each item has its own
+ * spot: TP, then observer ward, sentry and smoke in support mode. Unchecking
+ * the TP reminder in settings removes its slot.
  */
-export function ItemTiles({
-  game,
-  hiddenTimers,
-}: {
-  game: GameSnapshot;
-  hiddenTimers: readonly string[];
-}) {
-  const { items } = game;
-  const showWard = items.wardRestockSeconds === 0 && !items.hasObserverWard;
-  const showTp = !items.hasTeleport && !hiddenTimers.includes('tp');
+export function itemSlots(
+  items: GameSnapshot['items'],
+  hiddenTimers: readonly string[],
+  supportMode: boolean,
+): ItemSlot[] {
+  const slots: ItemSlot[] = [];
+  const has = (ok: boolean): SlotState => (ok ? 'ok' : 'missing');
+
+  if (!hiddenTimers.includes('tp')) {
+    slots.push({
+      id: 'tp',
+      icon: tpIcon,
+      label: 'TP scroll',
+      state: has(items.hasTeleport),
+    });
+  }
+  if (supportMode) {
+    const soldOut = items.wardRestockSeconds > 0;
+    slots.push(
+      {
+        id: 'observer',
+        icon: wardIcon,
+        label: 'Observer wards',
+        state: items.hasObserverWard ? 'ok' : soldOut ? 'restock' : 'missing',
+        countdown:
+          !items.hasObserverWard && soldOut
+            ? items.wardRestockSeconds
+            : undefined,
+      },
+      {
+        id: 'sentry',
+        icon: sentryIcon,
+        label: 'Sentry wards',
+        state: has(items.hasSentryWard),
+      },
+      {
+        id: 'smoke',
+        icon: smokeIcon,
+        label: 'Smoke of Deceit',
+        state: has(items.hasSmoke),
+      },
+    );
+  }
+  return slots;
+}
+
+const STATUS_TEXT: Record<SlotState, string> = {
+  ok: 'you have it',
+  missing: 'missing',
+  restock: 'sold out, restocking',
+};
+
+/** A column of item slots that never move. Faded means you have it; a red border means you don't. */
+export function ItemBar({ slots }: { slots: readonly ItemSlot[] }) {
+  if (slots.length === 0) return null;
   return (
-    <>
-      {showWard && (
+    <section
+      aria-label="Items"
+      className="flex shrink-0 flex-col gap-1.5 rounded-xl bg-zinc-950/60 p-1.5"
+    >
+      {slots.map((slot) => (
         <Tile
-          icon={wardIcon}
-          label="Observer wards in stock"
-          borderColor="rgb(9 9 11 / 0.7)"
+          key={slot.id}
+          size="small"
+          icon={slot.icon}
+          label={`${slot.label}: ${STATUS_TEXT[slot.state]}`}
+          borderColor={BORDER[slot.state]}
+          countdown={slot.countdown}
+          dim={slot.state === 'ok'}
         />
-      )}
-      {showTp && (
-        <Tile
-          icon={tpIcon}
-          label="No TP scroll"
-          borderColor="rgb(239 68 68)"
-          dim
-        />
-      )}
-    </>
+      ))}
+    </section>
   );
 }

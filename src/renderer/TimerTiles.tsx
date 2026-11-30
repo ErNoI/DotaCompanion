@@ -13,7 +13,7 @@ import wisdomIcon from './assets/wisdom.png';
 import { Tile, urgencyColor } from './Tile';
 
 /** Icons from the old app. Timers without one show a short word instead. */
-const ICONS: Record<string, string> = {
+export const ICONS: Record<string, string> = {
   bounty: bountyIcon,
   water: waterIcon,
   power: powerIcon,
@@ -47,7 +47,7 @@ export function dueTimers(
   game: GameSnapshot,
   hiddenTimers: readonly string[],
   reminderSeconds: Readonly<Record<string, number>>,
-  stopAfterMinutes: Readonly<Record<string, number>> = {},
+  stopAfterMinutes: Readonly<Record<string, number | null>> = {},
 ): DueTimer[] {
   const hidden = new Set(hiddenTimers);
   const due: DueTimer[] = [];

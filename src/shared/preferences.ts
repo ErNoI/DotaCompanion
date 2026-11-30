@@ -10,6 +10,8 @@ export interface VoicePreferences {
 export interface Preferences {
   /** When true, mouse clicks go through the overlay to the game. */
   clickThrough: boolean;
+  /** Shows reminders to carry observer wards, sentry wards and smoke. Off for core roles. */
+  supportMode: boolean;
   /** Timer ids (from TIMER_ITEMS) turned off: no bar and no voice line. */
   hiddenTimers: string[];
   /**
@@ -20,14 +22,16 @@ export interface Preferences {
   reminderSeconds: Record<string, number>;
   /**
    * Per-timer game minute after which the timer goes quiet (no icon, no
-   * voice line). Timers not listed run all game.
+   * voice line), where the user changed it. null means "all game", which
+   * overrides a default stop time. Timers not listed use their default.
    */
-  stopAfterMinutes: Record<string, number>;
+  stopAfterMinutes: Record<string, number | null>;
   voice: VoicePreferences;
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
   clickThrough: false,
+  supportMode: false,
   hiddenTimers: [],
   reminderSeconds: {},
   stopAfterMinutes: {},
@@ -40,26 +44,49 @@ export interface TimerItem {
   /** 'before': remind N seconds before the event. 'every': repeat every N seconds. */
   reminder: 'before' | 'every';
   defaultSeconds: number;
+  /** Game minute the timer stops at out of the box, or null to run all game. */
+  defaultStopAfter: number | null;
   /** False for timers that happen once or end on their own, where a stop time means nothing. */
   canStop: boolean;
 }
 
+/**
+ * The out-of-the-box setup new players start with. Timers not listed remind
+ * at their lead time from timings.ts and run all game (Roshan, Tormentors).
+ */
+const STARTING_SETUP: Readonly<
+  Record<string, { seconds?: number; stopAfter?: number }>
+> = {
+  bounty: { seconds: 20, stopAfter: 10 },
+  power: { seconds: 20, stopAfter: 15 },
+  // Water runes end at 4:00 on their own, so they need no stop time.
+  water: { seconds: 20 },
+  lotus: { seconds: 20, stopAfter: 10 },
+  wisdom: { seconds: 30, stopAfter: 30 },
+};
+
 /** Every timer the user can configure, in the order the settings list shows them. */
 export const TIMER_ITEMS: readonly TimerItem[] = [
-  ...TIMINGS.map(
-    ({ id, label, leadSeconds, schedule }): TimerItem => ({
+  ...TIMINGS.map(({ id, label, leadSeconds, schedule }): TimerItem => {
+    const canStop =
+      schedule.kind === 'recurring' && schedule.until === undefined;
+    return {
       id,
       label,
       reminder: 'before',
-      defaultSeconds: leadSeconds,
-      canStop: schedule.kind === 'recurring' && schedule.until === undefined,
-    }),
-  ),
+      defaultSeconds: STARTING_SETUP[id]?.seconds ?? leadSeconds,
+      defaultStopAfter: canStop
+        ? (STARTING_SETUP[id]?.stopAfter ?? null)
+        : null,
+      canStop,
+    };
+  }),
   {
     id: 'roshan',
     label: 'Roshan respawn window',
     reminder: 'before',
     defaultSeconds: 10,
+    defaultStopAfter: null,
     canStop: true,
   },
   {
@@ -67,6 +94,7 @@ export const TIMER_ITEMS: readonly TimerItem[] = [
     label: 'Aegis expiring (voice only)',
     reminder: 'before',
     defaultSeconds: 30,
+    defaultStopAfter: null,
     canStop: true,
   },
   {
@@ -74,6 +102,7 @@ export const TIMER_ITEMS: readonly TimerItem[] = [
     label: 'No TP scroll',
     reminder: 'every',
     defaultSeconds: 30,
+    defaultStopAfter: null,
     canStop: true,
   },
 ];
@@ -106,17 +135,30 @@ export function clampStopAfterMinutes(value: number): number {
   );
 }
 
+const DEFAULT_STOP_AFTER = new Map(
+  TIMER_ITEMS.map((item) => [item.id, item.defaultStopAfter]),
+);
+
+/** The stop minute for a timer: the user's choice, or its default. null means all game. */
+export function stopAfterFor(
+  id: string,
+  overrides: Readonly<Record<string, number | null>>,
+): number | null {
+  const chosen = overrides[id];
+  return chosen !== undefined ? chosen : (DEFAULT_STOP_AFTER.get(id) ?? null);
+}
+
 /**
  * Whether a timer has gone quiet for an event at game second `at`. An event
- * exactly on the limit still counts, so "stop after 20 min" keeps the 20:00 rune.
+ * exactly on the limit still counts, so "stop after 10 min" keeps the 10:00 rune.
  */
 export function isStopped(
   id: string,
   at: number,
-  stopAfterMinutes: Readonly<Record<string, number>>,
+  stopAfterMinutes: Readonly<Record<string, number | null>>,
 ): boolean {
-  const limit = stopAfterMinutes[id];
-  return limit !== undefined && at > limit * 60;
+  const limit = stopAfterFor(id, stopAfterMinutes);
+  return limit !== null && at > limit * 60;
 }
 
 export function clampReminderSeconds(value: number): number {
@@ -136,6 +178,7 @@ export function withDefaults(saved: SavedPreferences | undefined): Preferences {
   const { muted, ...voice } = saved?.voice ?? {};
   return {
     clickThrough: saved?.clickThrough ?? DEFAULT_PREFERENCES.clickThrough,
+    supportMode: saved?.supportMode ?? DEFAULT_PREFERENCES.supportMode,
     hiddenTimers: saved?.hiddenTimers ?? muted ?? [],
     reminderSeconds: saved?.reminderSeconds ?? {},
     stopAfterMinutes: saved?.stopAfterMinutes ?? {},

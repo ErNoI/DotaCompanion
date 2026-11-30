@@ -4,12 +4,18 @@ import {
   clampStopAfterMinutes,
   DEFAULT_PREFERENCES,
   isStopped,
+  stopAfterFor,
   TIMER_ITEMS,
   reminderSecondsFor,
   withDefaults,
 } from './preferences';
 
 describe('withDefaults', () => {
+  it('keeps support mode off unless turned on', () => {
+    expect(withDefaults(undefined).supportMode).toBe(false);
+    expect(withDefaults({ supportMode: true }).supportMode).toBe(true);
+  });
+
   it('uses defaults on first run', () => {
     expect(withDefaults(undefined)).toEqual(DEFAULT_PREFERENCES);
   });
@@ -21,6 +27,7 @@ describe('withDefaults', () => {
     };
     expect(withDefaults(saved)).toEqual({
       clickThrough: true,
+      supportMode: false,
       hiddenTimers: ['stack'],
       reminderSeconds: {},
       stopAfterMinutes: {},
@@ -42,9 +49,18 @@ describe('withDefaults', () => {
 
 describe('reminder seconds', () => {
   it('uses the default unless the user changed it', () => {
-    expect(reminderSecondsFor('bounty', {})).toBe(30);
+    expect(reminderSecondsFor('bounty', {})).toBe(20);
     expect(reminderSecondsFor('bounty', { bounty: 45 })).toBe(45);
     expect(reminderSecondsFor('tp', {})).toBe(30);
+  });
+
+  it('starts with the out-of-the-box reminder times', () => {
+    const seconds = (id: string) => reminderSecondsFor(id, {});
+    expect(seconds('bounty')).toBe(20);
+    expect(seconds('power')).toBe(20);
+    expect(seconds('water')).toBe(20);
+    expect(seconds('lotus')).toBe(20);
+    expect(seconds('wisdom')).toBe(30);
   });
 
   it('keeps values within 5–120 s', () => {
@@ -55,8 +71,23 @@ describe('reminder seconds', () => {
 });
 
 describe('stop after', () => {
-  it('runs all game unless a stop minute is set', () => {
-    expect(isStopped('power', 3600, {})).toBe(false);
+  it('starts with the out-of-the-box stop times', () => {
+    const stop = (id: string) => stopAfterFor(id, {});
+    expect(stop('bounty')).toBe(10);
+    expect(stop('power')).toBe(15);
+    expect(stop('lotus')).toBe(10);
+    expect(stop('wisdom')).toBe(30);
+    expect(stop('roshan')).toBeNull();
+    expect(stop('tp')).toBeNull();
+  });
+
+  it('runs all game when there is no stop time', () => {
+    expect(isStopped('roshan', 3600, {})).toBe(false);
+  });
+
+  it('lets the user turn a default stop time off', () => {
+    expect(isStopped('power', 3600, {})).toBe(true);
+    expect(isStopped('power', 3600, { power: null })).toBe(false);
   });
 
   it('keeps events up to and including the stop minute', () => {
