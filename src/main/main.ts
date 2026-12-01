@@ -1,5 +1,6 @@
 import { app, BrowserWindow, dialog, globalShortcut, ipcMain } from 'electron';
 import started from 'electron-squirrel-startup';
+import { updateElectronApp, UpdateSourceType } from 'update-electron-app';
 import { GameTracker } from '../shared/gameTracker';
 import {
   IPC,
@@ -33,7 +34,23 @@ const MUTE_HOTKEY = 'Ctrl+Shift+M';
 if (started) app.quit();
 
 // Two copies would fight over the GSI port.
-if (!app.requestSingleInstanceLock()) app.quit();
+const isOnlyCopy = app.requestSingleInstanceLock();
+if (!isOnlyCopy) app.quit();
+
+// Looks for newer versions in the GitHub releases, through Electron's free
+// update service. Only the installed app checks (not `npm start`). An update
+// downloads in the background and is used from the next start, with no
+// "Restart now?" dialog, so nothing pops up in the middle of a match.
+if (!started && isOnlyCopy) {
+  updateElectronApp({
+    updateSource: {
+      type: UpdateSourceType.ElectronPublicUpdateService,
+      repo: 'ErNoI/DotaCompanion',
+    },
+    updateInterval: '1 hour',
+    notifyUser: false,
+  });
+}
 
 let window: BrowserWindow | null = null;
 let settings: SettingsStore;

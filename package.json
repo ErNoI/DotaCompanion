@@ -1,7 +1,7 @@
 {
   "name": "dotacompanion",
   "productName": "DotaCompanion",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Dota 2 overlay with rune, objective and item timers, driven by Game State Integration.",
   "keywords": [],
@@ -47,6 +47,7 @@
   "dependencies": {
     "electron-squirrel-startup": "^1.0.1",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "update-electron-app": "^3.3.0"
   }
 }
