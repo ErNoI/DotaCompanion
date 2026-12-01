@@ -16,6 +16,14 @@ describe('withDefaults', () => {
     expect(withDefaults({ supportMode: true }).supportMode).toBe(true);
   });
 
+  it('starts at medium icons and ignores sizes it does not know', () => {
+    expect(withDefaults(undefined).tileSize).toBe('medium');
+    expect(withDefaults({ tileSize: 'large' }).tileSize).toBe('large');
+    expect(withDefaults({ tileSize: 'huge' as 'large' }).tileSize).toBe(
+      'medium',
+    );
+  });
+
   it('uses defaults on first run', () => {
     expect(withDefaults(undefined)).toEqual(DEFAULT_PREFERENCES);
   });
@@ -27,6 +35,7 @@ describe('withDefaults', () => {
     };
     expect(withDefaults(saved)).toEqual({
       clickThrough: true,
+      tileSize: 'medium',
       supportMode: false,
       hiddenTimers: ['stack'],
       reminderSeconds: {},

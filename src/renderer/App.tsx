@@ -6,6 +6,7 @@ import logo from './assets/logo.png';
 import { ItemBar, itemSlots } from './ItemStatus';
 import { PREVIEW_SECONDS, PreviewTiles } from './PreviewTiles';
 import { Settings } from './Settings';
+import { TileSizeContext } from './Tile';
 import { dueTimers, TimerTiles } from './TimerTiles';
 import { useVoiceAnnouncements } from './useVoice';
 
@@ -60,21 +61,25 @@ export function App() {
         }}
       />
       <main className="min-h-0 flex-1 overflow-y-auto">
-        {state === null ? null : showSettings && !locked ? (
-          <div className="rounded-lg bg-zinc-950/90 p-3">
-            <Settings state={state} onPreview={startPreview} />
-          </div>
-        ) : preview ? (
-          <PreviewTiles
-            count={preview.count}
-            startedAt={preview.startedAt}
-            hiddenTimers={state.preferences.hiddenTimers}
-            supportMode={state.preferences.supportMode}
-            onStop={() => setPreview(null)}
-          />
-        ) : (
-          <Body state={state} />
-        )}
+        <TileSizeContext.Provider
+          value={state?.preferences.tileSize ?? DEFAULT_PREFERENCES.tileSize}
+        >
+          {state === null ? null : showSettings && !locked ? (
+            <div className="rounded-lg bg-zinc-950/90 p-3">
+              <Settings state={state} onPreview={startPreview} />
+            </div>
+          ) : preview ? (
+            <PreviewTiles
+              count={preview.count}
+              startedAt={preview.startedAt}
+              hiddenTimers={state.preferences.hiddenTimers}
+              supportMode={state.preferences.supportMode}
+              onStop={() => setPreview(null)}
+            />
+          ) : (
+            <Body state={state} />
+          )}
+        </TileSizeContext.Provider>
       </main>
     </div>
   );

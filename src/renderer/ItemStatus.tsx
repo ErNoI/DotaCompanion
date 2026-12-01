@@ -91,7 +91,6 @@ export function ItemBar({ slots }: { slots: readonly ItemSlot[] }) {
       {slots.map((slot) => (
         <Tile
           key={slot.id}
-          size="small"
           icon={slot.icon}
           label={`${slot.label}: ${STATUS_TEXT[slot.state]}`}
           borderColor={BORDER[slot.state]}

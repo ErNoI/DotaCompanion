@@ -7,9 +7,15 @@ export interface VoicePreferences {
   volume: number;
 }
 
+/** Icon size presets. Each sets both the notification and the item slot size. */
+export const TILE_SIZES = ['small', 'medium', 'large'] as const;
+export type TileSize = (typeof TILE_SIZES)[number];
+
 export interface Preferences {
   /** When true, mouse clicks go through the overlay to the game. */
   clickThrough: boolean;
+  /** How big the icons are. */
+  tileSize: TileSize;
   /** Shows reminders to carry observer wards, sentry wards and smoke. Off for core roles. */
   supportMode: boolean;
   /** Timer ids (from TIMER_ITEMS) turned off: no bar and no voice line. */
@@ -31,6 +37,7 @@ export interface Preferences {
 
 export const DEFAULT_PREFERENCES: Preferences = {
   clickThrough: false,
+  tileSize: 'medium',
   supportMode: false,
   hiddenTimers: [],
   reminderSeconds: {},
@@ -178,6 +185,10 @@ export function withDefaults(saved: SavedPreferences | undefined): Preferences {
   const { muted, ...voice } = saved?.voice ?? {};
   return {
     clickThrough: saved?.clickThrough ?? DEFAULT_PREFERENCES.clickThrough,
+    // Ignores sizes this version doesn't know, e.g. after a downgrade.
+    tileSize: TILE_SIZES.includes(saved?.tileSize as TileSize)
+      ? (saved?.tileSize as TileSize)
+      : DEFAULT_PREFERENCES.tileSize,
     supportMode: saved?.supportMode ?? DEFAULT_PREFERENCES.supportMode,
     hiddenTimers: saved?.hiddenTimers ?? muted ?? [],
     reminderSeconds: saved?.reminderSeconds ?? {},

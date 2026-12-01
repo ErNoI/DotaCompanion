@@ -1,8 +1,38 @@
+import { createContext, useContext } from 'react';
 import { formatClock } from '../shared/format';
+import type { TileSize } from '../shared/preferences';
+
+/** The icon size the user picked in settings. Every tile reads it. */
+export const TileSizeContext = createContext<TileSize>('medium');
 
 /**
- * A big square tile: an icon (or short text when there's no icon), an
- * optional countdown, and a coloured border.
+ * Classes per size. Item slots and notifications use the same size, so
+ * everything scales together. Written out in full so Tailwind finds them.
+ */
+const STYLES: Record<
+  TileSize,
+  { box: string; countdown: string; text: string }
+> = {
+  small: {
+    box: 'size-14 rounded-lg border-[3px]',
+    countdown: 'text-sm',
+    text: 'text-xs',
+  },
+  medium: {
+    box: 'size-[72px] rounded-xl border-[3px]',
+    countdown: 'text-base',
+    text: 'text-sm',
+  },
+  large: {
+    box: 'size-24 rounded-xl border-4',
+    countdown: 'text-xl',
+    text: 'text-base',
+  },
+};
+
+/**
+ * A square tile: an icon (or short text when there's no icon), an optional
+ * countdown, and a coloured border. Its size follows the icon size setting.
  */
 export function Tile({
   icon,
@@ -11,7 +41,6 @@ export function Tile({
   countdown,
   borderColor,
   dim = false,
-  size = 'large',
 }: {
   icon?: string;
   /** Shown instead of an icon. Keep it to a word or two. */
@@ -22,19 +51,15 @@ export function Tile({
   borderColor: string;
   /** Grey and faded, for an item slot you don't need to act on. */
   dim?: boolean;
-  /** 'small' is for the fixed item slots, so they read differently from timers. */
-  size?: 'large' | 'small';
 }) {
-  const small = size === 'small';
+  const style = STYLES[useContext(TileSizeContext)];
   return (
     <div
       title={label}
       aria-label={label}
-      className={`relative shrink-0 overflow-hidden bg-zinc-950/80 shadow transition-[border-color,opacity] duration-500 ${
-        small
-          ? 'size-16 rounded-lg border-[3px]'
-          : 'size-24 rounded-xl border-4'
-      } ${dim ? 'opacity-35' : ''}`}
+      className={`relative shrink-0 overflow-hidden bg-zinc-950/80 shadow transition-[border-color,opacity] duration-500 ${style.box} ${
+        dim ? 'opacity-35' : ''
+      }`}
       style={{ borderColor }}
     >
       {icon ? (
@@ -44,15 +69,15 @@ export function Tile({
           className={`size-full object-cover ${dim ? 'grayscale' : ''}`}
         />
       ) : (
-        <span className="grid size-full place-items-center px-1 text-center text-base leading-tight font-semibold">
+        <span
+          className={`grid size-full place-items-center px-1 text-center leading-tight font-semibold ${style.text}`}
+        >
           {text}
         </span>
       )}
       {countdown !== undefined && (
         <span
-          className={`absolute inset-x-0 bottom-0 bg-black/70 py-0.5 text-center font-mono font-bold tabular-nums ${
-            small ? 'text-sm' : 'text-xl'
-          }`}
+          className={`absolute inset-x-0 bottom-0 bg-black/70 py-0.5 text-center font-mono font-bold tabular-nums ${style.countdown}`}
         >
           {countdown >= 60 ? formatClock(countdown) : Math.ceil(countdown)}
         </span>

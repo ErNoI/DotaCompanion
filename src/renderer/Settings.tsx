@@ -7,10 +7,15 @@ import {
   reminderSecondsFor,
   STOP_AFTER_LIMITS,
   stopAfterFor,
+  TILE_SIZES,
   TIMER_ITEMS,
+  type TileSize,
   type TimerItem,
 } from '../shared/preferences';
+import tpIcon from './assets/TP.png';
 import { PREVIEW_SECONDS, SAMPLE_TIMERS } from './PreviewTiles';
+import { Tile, urgencyColor } from './Tile';
+import { ICONS } from './TimerTiles';
 import { speak } from './useVoice';
 
 const api = window.dotaCompanion;
@@ -73,6 +78,7 @@ export function Settings({
             ? `Press ${hotkey} to lock or unlock at any time, even in game.`
             : `${hotkey} is used by another app, so locking is turned off.`}
         </p>
+        <IconSizePicker value={state.preferences.tileSize} />
         <div className="flex flex-wrap items-center gap-2">
           <span>Show</span>
           <select
@@ -360,5 +366,62 @@ function StopAfterInput({
       />
       min
     </span>
+  );
+}
+
+const SIZE_LABELS: Record<TileSize, string> = {
+  small: 'Small',
+  medium: 'Medium',
+  large: 'Large',
+};
+
+/**
+ * Icon size buttons with a live sample: a notification and an item slot at
+ * the chosen size, so you see the result without leaving settings.
+ */
+function IconSizePicker({ value }: { value: TileSize }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center gap-3">
+        <span id="icon-size-label" className="shrink-0">
+          Icon size
+        </span>
+        <div
+          role="radiogroup"
+          aria-labelledby="icon-size-label"
+          className="flex rounded-md bg-white/10 p-0.5"
+        >
+          {TILE_SIZES.map((size) => (
+            <button
+              key={size}
+              type="button"
+              role="radio"
+              aria-checked={value === size}
+              onClick={() => void api.setPreferences({ tileSize: size })}
+              className={`rounded px-2.5 py-1 text-xs ${
+                value === size
+                  ? 'bg-amber-400 font-medium text-zinc-950'
+                  : 'text-zinc-300 hover:bg-white/10'
+              }`}
+            >
+              {SIZE_LABELS[size]}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="flex items-end gap-2" aria-hidden="true">
+        <Tile
+          icon={tpIcon}
+          label="Item slot sample"
+          borderColor="rgb(239 68 68)"
+        />
+        <Tile
+          icon={ICONS.bounty}
+          label="Notification sample"
+          countdown={12}
+          borderColor={urgencyColor(12, 20)}
+        />
+      </div>
+    </div>
   );
 }
