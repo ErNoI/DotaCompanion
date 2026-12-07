@@ -1,5 +1,5 @@
 import type { GameStateName, GsiPayload } from './gsi';
-import { DAY_NIGHT_CYCLE, NEUTRAL_TIER_TIMES } from './timings';
+import { DAY_NIGHT_CYCLE } from './timings';
 import {
   getUpcomingEvents,
   roshanWindow,
@@ -29,10 +29,6 @@ export interface GameSnapshot {
     hasSmoke: boolean;
     /** Seconds left on the TP scroll's cooldown. 0 when ready. */
     teleportCooldown: number;
-    neutralSlotEmpty: boolean;
-    neutralCooldown: number;
-    /** Highest neutral item tier unlocked so far (1–4). */
-    neutralTier: number;
     /** Seconds until the shop restocks observer wards. 0 means in stock. */
     wardRestockSeconds: number;
   };
@@ -108,7 +104,6 @@ export class GameTracker {
     const items = payload.items ?? {};
     const carries = (names: ReadonlySet<string>) =>
       CARRIED_SLOTS.some((slot) => names.has(items[slot]?.name ?? ''));
-    const neutral = items.neutral0?.name ?? 'empty';
     const teleport = items.teleport0;
     const team = payload.player?.team_name;
     const lastKill = this.roshanKills.at(-1);
@@ -134,9 +129,6 @@ export class GameTracker {
         hasSentryWard: carries(SENTRY_WARD_ITEMS),
         hasSmoke: carries(SMOKE_ITEMS),
         teleportCooldown: seconds(teleport?.cooldown),
-        neutralSlotEmpty: neutral === 'empty',
-        neutralCooldown: seconds(items.neutral0?.cooldown),
-        neutralTier: NEUTRAL_TIER_TIMES.filter((t) => clock >= t).length || 1,
         wardRestockSeconds: Math.max(
           0,
           Math.ceil(map.ward_purchase_cooldown ?? 0),

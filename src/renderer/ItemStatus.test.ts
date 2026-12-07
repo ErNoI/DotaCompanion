@@ -10,9 +10,6 @@ const items = (
   hasSentryWard: true,
   hasSmoke: true,
   teleportCooldown: 0,
-  neutralSlotEmpty: false,
-  neutralCooldown: 0,
-  neutralTier: 1,
   wardRestockSeconds: 0,
   ...patch,
 });

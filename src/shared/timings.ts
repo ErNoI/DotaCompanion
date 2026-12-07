@@ -14,7 +14,7 @@ export type Schedule =
   | { kind: 'recurring'; first: number; interval: number; until?: number }
   | { kind: 'once'; at: number };
 
-export type TimingCategory = 'rune' | 'objective' | 'jungle' | 'items';
+export type TimingCategory = 'rune' | 'objective' | 'jungle' | 'map';
 
 export interface TimingDef {
   id: string;
@@ -84,34 +84,19 @@ export const TIMINGS: readonly TimingDef[] = [
     leadSeconds: 60,
   },
   {
-    id: 'neutral-t2',
-    label: 'Neutral items tier 2',
-    category: 'items',
-    schedule: { kind: 'once', at: min(15) },
-    leadSeconds: 30,
+    // Day starts at 0:00 and day and night take turns (see DAY_NIGHT_CYCLE),
+    // so night falls at 5:00, 15:00, 25:00 and so on. Abilities that force
+    // night (e.g. Night Stalker's ultimate) aren't predicted.
+    id: 'night',
+    label: 'Night falls',
+    category: 'map',
+    schedule: {
+      kind: 'recurring',
+      first: min(5),
+      interval: min(10),
+    },
+    leadSeconds: 20,
   },
-  {
-    id: 'neutral-t3',
-    label: 'Neutral items tier 3',
-    category: 'items',
-    schedule: { kind: 'once', at: min(30) },
-    leadSeconds: 30,
-  },
-  {
-    id: 'neutral-t4',
-    label: 'Neutral items tier 4',
-    category: 'items',
-    schedule: { kind: 'once', at: min(50) },
-    leadSeconds: 30,
-  },
-];
-
-/** When each neutral item tier unlocks (7.42: tier 1 from the start, then 15, 30 and 50 min). */
-export const NEUTRAL_TIER_TIMES: readonly number[] = [
-  0,
-  min(15),
-  min(30),
-  min(50),
 ];
 
 /** Roshan respawns 8–11 min after death. Since 7.42 the base drops 1 min per kill, down to 5 min. */

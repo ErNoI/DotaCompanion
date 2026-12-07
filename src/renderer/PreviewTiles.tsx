@@ -23,7 +23,7 @@ export const SAMPLE_TIMERS: readonly SampleTimer[] = [
   { icon: ICONS.power, label: 'Power rune', startsAt: 14 },
   { icon: ICONS.water, label: 'Water runes', startsAt: 18 },
   { icon: ICONS.lotus, label: 'Healing Lotus', startsAt: 21 },
-  { icon: ICONS['neutral-t2'], label: 'Neutral items tier 2', startsAt: 24 },
+  { icon: ICONS.night, label: 'Night falls', startsAt: 24 },
   { icon: ICONS.bounty, label: 'Bounty runes', startsAt: 27 },
   { icon: ICONS.wisdom, label: 'Shrines of Wisdom', startsAt: 41 },
   { icon: ICONS.tormentor, label: 'Tormentors spawn', startsAt: 55 },
@@ -37,9 +37,6 @@ function sampleItems(elapsed: number): GameSnapshot['items'] {
     hasSentryWard: true,
     hasSmoke: false,
     teleportCooldown: 0,
-    neutralSlotEmpty: false,
-    neutralCooldown: 0,
-    neutralTier: 2,
     wardRestockSeconds: Math.max(1, Math.ceil(45 - elapsed)),
   };
 }

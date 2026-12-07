@@ -3,10 +3,8 @@ import { isStopped, reminderSecondsFor } from '../shared/preferences';
 import bountyIcon from './assets/bounty.png';
 import lotusIcon from './assets/Lotus.png';
 import powerIcon from './assets/PowerRune.png';
+import nightIcon from './assets/night.svg';
 import stackIcon from './assets/stack.jpg';
-import token2 from './assets/Token2.png';
-import token3 from './assets/Token3.png';
-import token4 from './assets/Token4.png';
 import tormentorIcon from './assets/Tormentor.png';
 import waterIcon from './assets/WaterRune.webp';
 import wisdomIcon from './assets/wisdom.png';
@@ -21,9 +19,7 @@ export const ICONS: Record<string, string> = {
   lotus: lotusIcon,
   stack: stackIcon,
   tormentor: tormentorIcon,
-  'neutral-t2': token2,
-  'neutral-t3': token3,
-  'neutral-t4': token4,
+  night: nightIcon,
 };
 
 const TEXT: Record<string, string> = {

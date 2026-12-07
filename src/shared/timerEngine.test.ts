@@ -41,11 +41,20 @@ describe('getUpcomingEvents', () => {
       ['lotus', 180],
       ['bounty', 240],
       ['water', 240],
+      ['night', 300],
     ]);
     expect(events.find((e) => e.id === 'stack')?.isSoon).toBe(true);
     expect(events.find((e) => e.id === 'bounty')?.isSoon).toBe(false);
   });
 
+  it('counts down to night at 5:00, 15:00, 25:00 and so on', () => {
+    const nextNight = (clock: number) =>
+      getUpcomingEvents(clock).find((e) => e.id === 'night')?.at;
+    expect(nextNight(200)).toBe(300);
+    expect(nextNight(301)).toBeUndefined(); // 15:00 is too far ahead
+    expect(nextNight(800)).toBe(900);
+    expect(nextNight(1400)).toBe(1500);
+  });
   it('switches from water runes to power runes at 6:00', () => {
     const ids = getUpcomingEvents(300).map((e) => e.id);
     expect(ids).toContain('power');
