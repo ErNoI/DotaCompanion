@@ -76,7 +76,7 @@ export function App() {
               hiddenTimers={state.preferences.hiddenTimers}
               supportMode={state.preferences.supportMode}
               paceGoal={
-                state.preferences.lastHitPace && !state.preferences.supportMode
+                state.preferences.lastHitPace
                   ? state.preferences.lastHitGoal
                   : null
               }
@@ -130,7 +130,7 @@ function TitleBar({
         </button>
       )}
       {state && (
-        <SupportToggle on={state.preferences.supportMode} locked={locked} />
+        <ProfilePicker preferences={state.preferences} locked={locked} />
       )}
       {locked ? (
         <span className="ml-auto text-xs text-zinc-500">
@@ -165,29 +165,43 @@ function TitleBar({
   );
 }
 
-/** Switches support item reminders (wards, sentries, smoke) on or off. */
-function SupportToggle({ on, locked }: { on: boolean; locked: boolean }) {
-  // While locked the overlay can't be clicked, so only show it when it's on.
-  if (locked && !on) return null;
+/**
+ * Picks the active profile. While locked the overlay can't be clicked, so it
+ * just shows the profile name.
+ */
+function ProfilePicker({
+  preferences,
+  locked,
+}: {
+  preferences: Preferences;
+  locked: boolean;
+}) {
+  const active = preferences.profiles.find(
+    (p) => p.id === preferences.activeProfileId,
+  );
+  if (locked) {
+    return (
+      <span className="truncate text-xs font-medium text-amber-200/80">
+        {active?.name}
+      </span>
+    );
+  }
   return (
-    <button
-      type="button"
-      disabled={locked}
-      aria-pressed={on}
-      onClick={() => void api.setPreferences({ supportMode: !on })}
-      title={
-        on
-          ? 'Support mode on: reminders for wards, sentries and smoke. Click to turn off.'
-          : 'Support mode off. Click to get reminders for wards, sentries and smoke.'
+    <select
+      value={preferences.activeProfileId}
+      onChange={(e) =>
+        void api.setPreferences({ activeProfileId: e.target.value })
       }
-      className={`no-drag rounded-full px-2 py-0.5 text-xs font-medium ${
-        on
-          ? 'bg-amber-400/20 text-amber-200 enabled:hover:bg-amber-400/30'
-          : 'text-zinc-500 enabled:hover:bg-white/10 enabled:hover:text-zinc-300'
-      }`}
+      aria-label="Profile"
+      title="Switch profile"
+      className="no-drag max-w-32 min-w-0 truncate rounded-full bg-amber-400/15 px-2 py-0.5 text-xs font-medium text-amber-200 outline-none hover:bg-amber-400/25 focus:ring-1 focus:ring-amber-400"
     >
-      Support
-    </button>
+      {preferences.profiles.map((p) => (
+        <option key={p.id} value={p.id} className="bg-zinc-900 text-zinc-100">
+          {p.name}
+        </option>
+      ))}
+    </select>
   );
 }
 
@@ -380,9 +394,9 @@ function GsiSetup({
   );
 }
 
-/** Last-hit pace is for cores during the match: off in support mode. */
+/** The last-hit target shows during the match, when the profile has it on. */
 function showsPace(game: GameSnapshot, preferences: Preferences): boolean {
-  return game.inProgress && preferences.lastHitPace && !preferences.supportMode;
+  return game.inProgress && preferences.lastHitPace;
 }
 
 /** Items only matter once you're on the map. */

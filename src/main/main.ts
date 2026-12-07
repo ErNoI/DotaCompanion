@@ -8,7 +8,11 @@ import {
   type InstallResult,
   type PreferencesPatch,
 } from '../shared/ipc';
-import { DEFAULT_PREFERENCES, withDefaults } from '../shared/preferences';
+import {
+  applyPreferencesPatch,
+  DEFAULT_PREFERENCES,
+  withDefaults,
+} from '../shared/preferences';
 import { GsiServer } from './gsiServer';
 import {
   checkGsiConfig,
@@ -88,12 +92,7 @@ function applyClickThrough(): void {
 }
 
 function setPreferences(patch: PreferencesPatch): void {
-  const current = state.preferences;
-  let next = {
-    ...current,
-    ...patch,
-    voice: { ...current.voice, ...patch.voice },
-  };
+  let next = applyPreferencesPatch(state.preferences, patch);
   // Without the hotkey there would be no way to unlock, so don't lock.
   if (next.clickThrough && !state.overlay.hotkeyRegistered) {
     next = { ...next, clickThrough: false };

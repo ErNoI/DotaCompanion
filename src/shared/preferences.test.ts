@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  addProfilePatch,
+  applyPreferencesPatch,
   clampReminderSeconds,
+  deleteProfilePatch,
+  renameProfilePatch,
+  type Profile,
   clampStopAfterMinutes,
   DEFAULT_PREFERENCES,
   isStopped,
@@ -42,7 +47,7 @@ describe('withDefaults', () => {
       clickThrough: true,
       voice: { enabled: true, volume: 0.9, muted: ['stack'] },
     };
-    expect(withDefaults(saved)).toEqual({
+    expect(withDefaults(saved)).toMatchObject({
       clickThrough: true,
       tileSize: 'medium',
       supportMode: false,
@@ -133,5 +138,108 @@ describe('stop after', () => {
     expect(
       withDefaults({ stopAfterMinutes: { lotus: 10 } }).stopAfterMinutes,
     ).toEqual({ lotus: 10 });
+  });
+});
+
+describe('profiles', () => {
+  const fresh = () => withDefaults(undefined);
+
+  it('starts with Core and Support, on Core', () => {
+    const prefs = fresh();
+    expect(prefs.profiles.map((p) => p.name)).toEqual(['Core', 'Support']);
+    expect(prefs.activeProfileId).toBe('core');
+    expect(prefs.profiles[1]).toMatchObject({
+      supportMode: true,
+      lastHitPace: false,
+    });
+  });
+
+  it('turns older settings into Core and Support with the same timers', () => {
+    const prefs = withDefaults({
+      supportMode: true,
+      hiddenTimers: ['stack'],
+      reminderSeconds: { bounty: 45 },
+    });
+    expect(prefs.activeProfileId).toBe('support');
+    expect(prefs.supportMode).toBe(true);
+    for (const p of prefs.profiles) {
+      expect(p.hiddenTimers).toEqual(['stack']);
+      expect(p.reminderSeconds).toEqual({ bounty: 45 });
+    }
+    expect(prefs.profiles[0].supportMode).toBe(false);
+  });
+
+  it('saves a changed setting into the active profile only', () => {
+    const prefs = applyPreferencesPatch(fresh(), { hiddenTimers: ['lotus'] });
+    expect(prefs.hiddenTimers).toEqual(['lotus']);
+    expect(prefs.profiles[0].hiddenTimers).toEqual(['lotus']);
+    expect(prefs.profiles[1].hiddenTimers).toEqual([]);
+  });
+
+  it('loads the settings of the profile you switch to', () => {
+    let prefs = applyPreferencesPatch(fresh(), { lastHitGoal: 70 });
+    prefs = applyPreferencesPatch(prefs, { activeProfileId: 'support' });
+    expect(prefs).toMatchObject({ supportMode: true, lastHitGoal: 50 });
+    prefs = applyPreferencesPatch(prefs, { activeProfileId: 'core' });
+    expect(prefs).toMatchObject({ supportMode: false, lastHitGoal: 70 });
+  });
+
+  it('keeps shared settings when switching', () => {
+    let prefs = applyPreferencesPatch(fresh(), { tileSize: 'small' });
+    prefs = applyPreferencesPatch(prefs, { activeProfileId: 'support' });
+    expect(prefs.tileSize).toBe('small');
+  });
+
+  it('adds a profile as a copy of the current one and switches to it', () => {
+    let prefs = applyPreferencesPatch(fresh(), { hiddenTimers: ['wisdom'] });
+    prefs = applyPreferencesPatch(prefs, addProfilePatch(prefs, '  Mid  '));
+    expect(prefs.profiles).toHaveLength(3);
+    expect(prefs.profiles[2]).toMatchObject({
+      name: 'Mid',
+      hiddenTimers: ['wisdom'],
+    });
+    expect(prefs.activeProfileId).toBe(prefs.profiles[2].id);
+  });
+
+  it('renames, and ignores an empty name', () => {
+    let prefs = applyPreferencesPatch(
+      fresh(),
+      renameProfilePatch(fresh(), 'core', 'Carry'),
+    );
+    expect(prefs.profiles[0].name).toBe('Carry');
+    prefs = applyPreferencesPatch(
+      prefs,
+      renameProfilePatch(prefs, 'core', '   '),
+    );
+    expect(prefs.profiles[0].name).toBe('Carry');
+  });
+
+  it('switches to another profile when the active one is deleted', () => {
+    const prefs = applyPreferencesPatch(
+      fresh(),
+      deleteProfilePatch(fresh(), 'core'),
+    );
+    expect(prefs.profiles.map((p) => p.id)).toEqual(['support']);
+    expect(prefs).toMatchObject({
+      activeProfileId: 'support',
+      supportMode: true,
+    });
+  });
+
+  it('never deletes the last profile', () => {
+    const one = applyPreferencesPatch(
+      fresh(),
+      deleteProfilePatch(fresh(), 'core'),
+    );
+    expect(deleteProfilePatch(one, 'support')).toEqual({});
+  });
+
+  it('survives saved profiles with missing fields or an unknown active id', () => {
+    const prefs = withDefaults({
+      profiles: [{ id: 'x', name: 'Pos 3' } as Profile],
+      activeProfileId: 'gone',
+    });
+    expect(prefs.activeProfileId).toBe('x');
+    expect(prefs).toMatchObject({ supportMode: false, lastHitGoal: 50 });
   });
 });

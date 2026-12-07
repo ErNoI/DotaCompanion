@@ -1,9 +1,16 @@
 import { useEffect, useState } from 'react';
 import type { AppState } from '../shared/ipc';
 import {
+  addProfilePatch,
   clampLastHitGoal,
   clampReminderSeconds,
+  cleanProfileName,
+  deleteProfilePatch,
   LAST_HIT_GOAL_LIMITS,
+  MAX_PROFILES,
+  PROFILE_NAME_MAX_LENGTH,
+  renameProfilePatch,
+  type Preferences,
   clampStopAfterMinutes,
   REMINDER_LIMITS,
   reminderSecondsFor,
@@ -65,50 +72,7 @@ export function Settings({
 
   return (
     <div className="flex flex-col gap-5 text-sm">
-      <section className="flex flex-col gap-2">
-        <Heading>Overlay</Heading>
-        <button
-          type="button"
-          disabled={!hotkeyRegistered}
-          onClick={() => void api.setPreferences({ clickThrough: true })}
-          className="rounded-md bg-white/10 px-3 py-2 text-left hover:bg-white/15 disabled:opacity-50"
-        >
-          Lock overlay so clicks go through to the game
-        </button>
-        <p className="text-zinc-400">
-          {hotkeyRegistered
-            ? `Press ${hotkey} to lock or unlock at any time, even in game.`
-            : `${hotkey} is used by another app, so locking is turned off.`}
-        </p>
-        <IconSizePicker value={state.preferences.tileSize} />
-        <div className="flex flex-wrap items-center gap-2">
-          <span>Show</span>
-          <select
-            value={previewCount}
-            onChange={(e) => setPreviewCount(Number(e.target.value))}
-            aria-label="How many icons to preview"
-            className="rounded bg-white/10 px-1.5 py-0.5 outline-none focus:ring-1 focus:ring-amber-400"
-          >
-            {SAMPLE_TIMERS.map((_, i) => (
-              <option key={i} value={i + 1} className="bg-zinc-900">
-                {i + 1}
-              </option>
-            ))}
-          </select>
-          <span>sample notifications</span>
-          <button
-            type="button"
-            onClick={() => onPreview(previewCount)}
-            className="rounded-md bg-white/10 px-3 py-1.5 hover:bg-white/15"
-          >
-            Preview
-          </button>
-        </div>
-        <p className="text-zinc-400">
-          Shows your item slots and that many notifications over your game for{' '}
-          {PREVIEW_SECONDS} seconds.
-        </p>
-      </section>
+      <ProfileSection preferences={state.preferences} />
 
       <section className="flex flex-col gap-2">
         <Heading>Support mode</Heading>
@@ -116,8 +80,7 @@ export function Settings({
           <span>
             Remind me to carry wards, sentries and smoke
             <span className="block text-xs text-zinc-400">
-              Turn on when you play support. You can also click "Support" at the
-              top.
+              Turn on in the profiles you use for support.
             </span>
           </span>
           <input
@@ -138,7 +101,7 @@ export function Settings({
             Show my last hits compared to a goal
             <span className="block text-xs text-zinc-400">
               Shows how many last hits you should have by now: green when you
-              have that many, red when you're below. Hidden in support mode.
+              have that many, red when you're below.
             </span>
           </span>
           <input
@@ -220,6 +183,55 @@ export function Settings({
         )}
       </section>
 
+      <p className="border-t border-white/10 pt-4 text-xs text-zinc-500">
+        Shared by all profiles:
+      </p>
+
+      <section className="flex flex-col gap-2">
+        <Heading>Overlay</Heading>
+        <button
+          type="button"
+          disabled={!hotkeyRegistered}
+          onClick={() => void api.setPreferences({ clickThrough: true })}
+          className="rounded-md bg-white/10 px-3 py-2 text-left hover:bg-white/15 disabled:opacity-50"
+        >
+          Lock overlay so clicks go through to the game
+        </button>
+        <p className="text-zinc-400">
+          {hotkeyRegistered
+            ? `Press ${hotkey} to lock or unlock at any time, even in game.`
+            : `${hotkey} is used by another app, so locking is turned off.`}
+        </p>
+        <IconSizePicker value={state.preferences.tileSize} />
+        <div className="flex flex-wrap items-center gap-2">
+          <span>Show</span>
+          <select
+            value={previewCount}
+            onChange={(e) => setPreviewCount(Number(e.target.value))}
+            aria-label="How many icons to preview"
+            className="rounded bg-white/10 px-1.5 py-0.5 outline-none focus:ring-1 focus:ring-amber-400"
+          >
+            {SAMPLE_TIMERS.map((_, i) => (
+              <option key={i} value={i + 1} className="bg-zinc-900">
+                {i + 1}
+              </option>
+            ))}
+          </select>
+          <span>sample notifications</span>
+          <button
+            type="button"
+            onClick={() => onPreview(previewCount)}
+            className="rounded-md bg-white/10 px-3 py-1.5 hover:bg-white/15"
+          >
+            Preview
+          </button>
+        </div>
+        <p className="text-zinc-400">
+          Shows your item slots and that many notifications over your game for{' '}
+          {PREVIEW_SECONDS} seconds.
+        </p>
+      </section>
+
       <section className="flex flex-col gap-3">
         <Heading>Voice</Heading>
         <label className="flex items-center justify-between">
@@ -266,6 +278,106 @@ export function Settings({
         </button>
       </section>
     </div>
+  );
+}
+
+/**
+ * Pick, rename, add and delete profiles. A new profile starts as a copy of
+ * the one you're on, so you only change what's different.
+ */
+function ProfileSection({ preferences }: { preferences: Preferences }) {
+  const { profiles, activeProfileId } = preferences;
+  const active = profiles.find((p) => p.id === activeProfileId) ?? profiles[0];
+  const [name, setName] = useState(active.name);
+  useEffect(() => setName(active.name), [active.id, active.name]);
+
+  const rename = () => {
+    const cleaned = cleanProfileName(name, active.name);
+    setName(cleaned);
+    if (cleaned !== active.name) {
+      void api.setPreferences(
+        renameProfilePatch(preferences, active.id, cleaned),
+      );
+    }
+  };
+
+  const remove = () => {
+    if (window.confirm(`Delete the profile "${active.name}"?`)) {
+      void api.setPreferences(deleteProfilePatch(preferences, active.id));
+    }
+  };
+
+  return (
+    <section className="flex flex-col gap-2">
+      <Heading>Profile</Heading>
+      <div
+        role="radiogroup"
+        aria-label="Profile"
+        className="flex flex-wrap gap-1"
+      >
+        {profiles.map((p) => (
+          <button
+            key={p.id}
+            type="button"
+            role="radio"
+            aria-checked={p.id === active.id}
+            onClick={() => void api.setPreferences({ activeProfileId: p.id })}
+            className={`rounded-full px-3 py-1 text-xs ${
+              p.id === active.id
+                ? 'bg-amber-400 font-medium text-zinc-950'
+                : 'bg-white/10 text-zinc-300 hover:bg-white/15'
+            }`}
+          >
+            {p.name}
+          </button>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="flex items-center gap-1.5">
+          <span className="text-zinc-400">Name</span>
+          <input
+            type="text"
+            value={name}
+            maxLength={PROFILE_NAME_MAX_LENGTH}
+            onChange={(e) => setName(e.target.value)}
+            onBlur={rename}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') e.currentTarget.blur();
+            }}
+            className="w-36 rounded bg-white/10 px-1.5 py-0.5 outline-none focus:ring-1 focus:ring-amber-400"
+          />
+        </label>
+        <button
+          type="button"
+          disabled={profiles.length >= MAX_PROFILES}
+          onClick={() =>
+            void api.setPreferences(
+              addProfilePatch(preferences, `${active.name} copy`),
+            )
+          }
+          title={
+            profiles.length >= MAX_PROFILES
+              ? `You can have up to ${MAX_PROFILES} profiles`
+              : 'Make a new profile that starts as a copy of this one'
+          }
+          className="rounded-md bg-white/10 px-2.5 py-1 text-xs hover:bg-white/15 disabled:opacity-40"
+        >
+          New profile
+        </button>
+        <button
+          type="button"
+          disabled={profiles.length <= 1}
+          onClick={remove}
+          className="rounded-md px-2.5 py-1 text-xs text-zinc-400 hover:bg-white/10 hover:text-red-300 disabled:opacity-40"
+        >
+          Delete
+        </button>
+      </div>
+      <p className="text-zinc-400">
+        Support mode, last-hit pace and timers are saved in each profile. Switch
+        profiles from the top of the overlay before your match.
+      </p>
+    </section>
   );
 }
 

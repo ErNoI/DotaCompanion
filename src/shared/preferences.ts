@@ -18,7 +18,7 @@ export interface Preferences {
   tileSize: TileSize;
   /** Shows reminders to carry observer wards, sentry wards and smoke. Off for core roles. */
   supportMode: boolean;
-  /** Shows the last-hit pace tile (hidden in support mode). */
+  /** Shows the last-hit target number. */
   lastHitPace: boolean;
   /** Last hits the player aims to have by 10:00. The pace keeps this rate all game. */
   lastHitGoal: number;
@@ -37,19 +37,161 @@ export interface Preferences {
    */
   stopAfterMinutes: Record<string, number | null>;
   voice: VoicePreferences;
+  /**
+   * Saved setups, one per role. The fields listed in PROFILE_KEYS above are
+   * always a copy of the active profile's values; changing them saves into it.
+   */
+  profiles: Profile[];
+  activeProfileId: string;
 }
 
-export const DEFAULT_PREFERENCES: Preferences = {
-  clickThrough: false,
-  tileSize: 'medium',
+/** Settings that belong to a profile. Icon size, voice and locking are shared. */
+export const PROFILE_KEYS = [
+  'supportMode',
+  'lastHitPace',
+  'lastHitGoal',
+  'hiddenTimers',
+  'reminderSeconds',
+  'stopAfterMinutes',
+] as const;
+
+export type ProfileSettings = Pick<Preferences, (typeof PROFILE_KEYS)[number]>;
+
+export interface Profile extends ProfileSettings {
+  id: string;
+  name: string;
+}
+
+export const MAX_PROFILES = 8;
+export const PROFILE_NAME_MAX_LENGTH = 24;
+
+const CORE_SETTINGS: ProfileSettings = {
   supportMode: false,
   lastHitPace: true,
   lastHitGoal: 50,
   hiddenTimers: [],
   reminderSeconds: {},
   stopAfterMinutes: {},
-  voice: { enabled: true, volume: 0.8 },
 };
+
+const SUPPORT_SETTINGS: ProfileSettings = {
+  ...CORE_SETTINGS,
+  supportMode: true,
+  lastHitPace: false,
+};
+
+/** The two profiles everyone starts with. */
+export const DEFAULT_PROFILES: readonly Profile[] = [
+  { id: 'core', name: 'Core', ...CORE_SETTINGS },
+  { id: 'support', name: 'Support', ...SUPPORT_SETTINGS },
+];
+
+export const DEFAULT_PREFERENCES: Preferences = {
+  clickThrough: false,
+  tileSize: 'medium',
+  ...CORE_SETTINGS,
+  voice: { enabled: true, volume: 0.8 },
+  profiles: [...DEFAULT_PROFILES],
+  activeProfileId: 'core',
+};
+
+/** Changes sent from the window. `voice` can be partial. */
+export type PreferencesPatch = Partial<Omit<Preferences, 'voice'>> & {
+  voice?: Partial<VoicePreferences>;
+};
+
+/** Just the profile fields of a profile or of the preferences. */
+export function profileSettings(source: ProfileSettings): ProfileSettings {
+  return {
+    supportMode: source.supportMode,
+    lastHitPace: source.lastHitPace,
+    lastHitGoal: source.lastHitGoal,
+    hiddenTimers: source.hiddenTimers,
+    reminderSeconds: source.reminderSeconds,
+    stopAfterMinutes: source.stopAfterMinutes,
+  };
+}
+
+/**
+ * Applies a change and keeps the active profile in step:
+ * - changing a profile setting saves it into the active profile;
+ * - switching profile (or deleting the active one) loads that profile's settings.
+ */
+export function applyPreferencesPatch(
+  current: Preferences,
+  patch: PreferencesPatch,
+): Preferences {
+  const merged: Preferences = {
+    ...current,
+    ...patch,
+    voice: { ...current.voice, ...patch.voice },
+  };
+  // Never end up with no profiles.
+  const profiles =
+    merged.profiles.length > 0 ? merged.profiles : current.profiles;
+  const active =
+    profiles.find((p) => p.id === merged.activeProfileId) ?? profiles[0];
+
+  if (PROFILE_KEYS.some((key) => key in patch)) {
+    const saved: Profile = { ...active, ...profileSettings(merged) };
+    return {
+      ...merged,
+      profiles: profiles.map((p) => (p.id === active.id ? saved : p)),
+      activeProfileId: active.id,
+    };
+  }
+  return {
+    ...merged,
+    ...profileSettings(active),
+    profiles,
+    activeProfileId: active.id,
+  };
+}
+
+/** A patch that adds a profile with the current settings and switches to it. */
+export function addProfilePatch(
+  current: Preferences,
+  name: string,
+): PreferencesPatch {
+  const id = `p${Date.now().toString(36)}`;
+  return {
+    profiles: [
+      ...current.profiles,
+      {
+        id,
+        name: cleanProfileName(name, 'New profile'),
+        ...profileSettings(current),
+      },
+    ],
+    activeProfileId: id,
+  };
+}
+
+export function renameProfilePatch(
+  current: Preferences,
+  id: string,
+  name: string,
+): PreferencesPatch {
+  return {
+    profiles: current.profiles.map((p) =>
+      p.id === id ? { ...p, name: cleanProfileName(name, p.name) } : p,
+    ),
+  };
+}
+
+/** Removes a profile. The last one can't be removed. */
+export function deleteProfilePatch(
+  current: Preferences,
+  id: string,
+): PreferencesPatch {
+  if (current.profiles.length <= 1) return {};
+  return { profiles: current.profiles.filter((p) => p.id !== id) };
+}
+
+export function cleanProfileName(name: string, fallback: string): string {
+  const trimmed = name.trim().slice(0, PROFILE_NAME_MAX_LENGTH);
+  return trimmed || fallback;
+}
 
 export interface TimerItem {
   id: string;
@@ -186,25 +328,93 @@ type SavedPreferences = Partial<Omit<Preferences, 'voice'>> & {
   voice?: Partial<VoicePreferences> & { muted?: string[] };
 };
 
+/** Fills in missing profile fields. */
+function settingsWithDefaults(
+  saved: Partial<ProfileSettings> | undefined,
+  fallback: ProfileSettings,
+): ProfileSettings {
+  return {
+    supportMode: saved?.supportMode ?? fallback.supportMode,
+    lastHitPace: saved?.lastHitPace ?? fallback.lastHitPace,
+    lastHitGoal:
+      typeof saved?.lastHitGoal === 'number'
+        ? clampLastHitGoal(saved.lastHitGoal)
+        : fallback.lastHitGoal,
+    hiddenTimers: saved?.hiddenTimers ?? fallback.hiddenTimers,
+    reminderSeconds: saved?.reminderSeconds ?? fallback.reminderSeconds,
+    stopAfterMinutes: saved?.stopAfterMinutes ?? fallback.stopAfterMinutes,
+  };
+}
+
+/**
+ * Before profiles there was one set of settings with a support switch. It
+ * becomes a Core and a Support profile with the same timers, and the one
+ * matching the old switch is active.
+ */
+function profilesFromOlderVersion(settings: ProfileSettings): {
+  profiles: Profile[];
+  activeProfileId: string;
+} {
+  return {
+    profiles: [
+      { id: 'core', name: 'Core', ...settings, supportMode: false },
+      {
+        id: 'support',
+        name: 'Support',
+        ...settings,
+        supportMode: true,
+        lastHitPace: false,
+      },
+    ],
+    activeProfileId: settings.supportMode ? 'support' : 'core',
+  };
+}
+
 /** Fills in missing fields and carries over settings from older versions. */
 export function withDefaults(saved: SavedPreferences | undefined): Preferences {
   const { muted, ...voice } = saved?.voice ?? {};
+
+  const savedProfiles = Array.isArray(saved?.profiles)
+    ? saved.profiles
+        .filter((p) => p && typeof p.id === 'string')
+        .map(
+          (p): Profile => ({
+            id: p.id,
+            name: cleanProfileName(String(p.name ?? ''), 'Profile'),
+            ...settingsWithDefaults(p, CORE_SETTINGS),
+          }),
+        )
+    : [];
+
+  const { profiles, activeProfileId } =
+    savedProfiles.length > 0
+      ? {
+          profiles: savedProfiles,
+          activeProfileId:
+            savedProfiles.find((p) => p.id === saved?.activeProfileId)?.id ??
+            savedProfiles[0].id,
+        }
+      : saved
+        ? profilesFromOlderVersion(
+            settingsWithDefaults(
+              { ...saved, hiddenTimers: saved.hiddenTimers ?? muted },
+              CORE_SETTINGS,
+            ),
+          )
+        : { profiles: [...DEFAULT_PROFILES], activeProfileId: 'core' };
+
+  const active = profiles.find((p) => p.id === activeProfileId) ?? profiles[0];
+
   return {
     clickThrough: saved?.clickThrough ?? DEFAULT_PREFERENCES.clickThrough,
     // Ignores sizes this version doesn't know, e.g. after a downgrade.
     tileSize: TILE_SIZES.includes(saved?.tileSize as TileSize)
       ? (saved?.tileSize as TileSize)
       : DEFAULT_PREFERENCES.tileSize,
-    supportMode: saved?.supportMode ?? DEFAULT_PREFERENCES.supportMode,
-    lastHitPace: saved?.lastHitPace ?? DEFAULT_PREFERENCES.lastHitPace,
-    lastHitGoal:
-      typeof saved?.lastHitGoal === 'number'
-        ? clampLastHitGoal(saved.lastHitGoal)
-        : DEFAULT_PREFERENCES.lastHitGoal,
-    hiddenTimers: saved?.hiddenTimers ?? muted ?? [],
-    reminderSeconds: saved?.reminderSeconds ?? {},
-    stopAfterMinutes: saved?.stopAfterMinutes ?? {},
+    ...profileSettings(active),
     voice: { ...DEFAULT_PREFERENCES.voice, ...voice },
+    profiles,
+    activeProfileId: active.id,
   };
 }
 

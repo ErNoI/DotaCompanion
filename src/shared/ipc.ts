@@ -1,5 +1,7 @@
 import type { GameSnapshot } from './gameTracker';
-import type { Preferences } from './preferences';
+import type { Preferences, PreferencesPatch } from './preferences';
+
+export type { PreferencesPatch };
 
 export const IPC = {
   getState: 'app:get-state',
@@ -37,10 +39,6 @@ export interface AppState {
     muteHotkeyRegistered: boolean;
   };
 }
-
-export type PreferencesPatch = Partial<Omit<Preferences, 'voice'>> & {
-  voice?: Partial<Preferences['voice']>;
-};
 
 export type InstallResult =
   | { status: 'installed'; path: string }
