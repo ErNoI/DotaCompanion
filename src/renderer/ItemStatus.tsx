@@ -3,6 +3,8 @@ import sentryIcon from './assets/SentryWard.webp';
 import smokeIcon from './assets/smoke.webp';
 import tpIcon from './assets/TP.png';
 import wardIcon from './assets/Ward.jpg';
+import type { LastHitPace } from '../shared/pace';
+import { PaceTarget } from './PaceTarget';
 import { Tile } from './Tile';
 
 /** 'ok': you have it. 'missing': go buy it. 'restock': missing, but the shop is sold out for now. */
@@ -99,5 +101,22 @@ export function ItemBar({ slots }: { slots: readonly ItemSlot[] }) {
         />
       ))}
     </section>
+  );
+}
+
+/** The left side of the overlay: your last-hit target on top, then the item slots. */
+export function LeftColumn({
+  pace,
+  slots,
+}: {
+  pace: LastHitPace | null;
+  slots: readonly ItemSlot[];
+}) {
+  if (!pace && slots.length === 0) return null;
+  return (
+    <div className="flex shrink-0 flex-col items-center gap-1.5">
+      {pace && <PaceTarget pace={pace} />}
+      <ItemBar slots={slots} />
+    </div>
   );
 }

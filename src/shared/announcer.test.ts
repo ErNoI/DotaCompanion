@@ -17,6 +17,7 @@ const snapshot = (
   nextDayNightSwitch: null,
   team: 'radiant',
   heroName: null,
+  lastHits: null,
   items: {
     hasTeleport: true,
     hasObserverWard: false,

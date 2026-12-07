@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import type { AppState } from '../shared/ipc';
 import {
+  clampLastHitGoal,
   clampReminderSeconds,
+  LAST_HIT_GOAL_LIMITS,
   clampStopAfterMinutes,
   REMINDER_LIMITS,
   reminderSecondsFor,
@@ -127,6 +129,31 @@ export function Settings({
             className="size-4 shrink-0 accent-amber-400"
           />
         </label>
+      </section>
+
+      <section className="flex flex-col gap-2">
+        <Heading>Last-hit pace</Heading>
+        <label className="flex items-center justify-between gap-3">
+          <span>
+            Show my last hits compared to a goal
+            <span className="block text-xs text-zinc-400">
+              Shows how many last hits you should have by now: green when you
+              have that many, red when you're below. Hidden in support mode.
+            </span>
+          </span>
+          <input
+            type="checkbox"
+            checked={state.preferences.lastHitPace}
+            onChange={(e) =>
+              void api.setPreferences({ lastHitPace: e.target.checked })
+            }
+            className="size-4 shrink-0 accent-amber-400"
+          />
+        </label>
+        <LastHitGoalInput
+          value={state.preferences.lastHitGoal}
+          disabled={!state.preferences.lastHitPace}
+        />
       </section>
 
       <section className="flex flex-col gap-2">
@@ -366,6 +393,63 @@ function StopAfterInput({
       />
       min
     </span>
+  );
+}
+
+/**
+ * The last hits to have by 10:00. The goal keeps the same rate all game, so
+ * 50 means 25 at 5:00 and 100 at 20:00. Saves on blur or Enter.
+ */
+function LastHitGoalInput({
+  value,
+  disabled,
+}: {
+  value: number;
+  disabled: boolean;
+}) {
+  const [draft, setDraft] = useState(String(value));
+  useEffect(() => setDraft(String(value)), [value]);
+
+  const commit = () => {
+    const parsed = Number(draft);
+    if (!Number.isFinite(parsed) || draft.trim() === '') {
+      setDraft(String(value));
+      return;
+    }
+    const goal = clampLastHitGoal(parsed);
+    setDraft(String(goal));
+    if (goal !== value) void api.setPreferences({ lastHitGoal: goal });
+  };
+
+  return (
+    <div
+      className={`flex flex-col gap-1 ${disabled ? 'text-zinc-600' : 'text-zinc-300'}`}
+    >
+      <span className="flex items-center gap-1.5">
+        Goal:
+        <input
+          type="number"
+          inputMode="numeric"
+          min={LAST_HIT_GOAL_LIMITS.min}
+          max={LAST_HIT_GOAL_LIMITS.max}
+          step={5}
+          value={draft}
+          disabled={disabled}
+          aria-label="Last hits by 10 minutes"
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') e.currentTarget.blur();
+          }}
+          className="w-14 rounded bg-white/10 px-1.5 py-0.5 text-right font-mono tabular-nums outline-none focus:ring-1 focus:ring-amber-400 disabled:opacity-40"
+        />
+        last hits by 10:00
+      </span>
+      <span className={`text-xs ${disabled ? '' : 'text-zinc-400'}`}>
+        The same pace carries on all game: a goal of {value} means{' '}
+        {Math.round(value / 2)} at 5:00 and {value * 2} at 20:00.
+      </span>
+    </div>
   );
 }
 

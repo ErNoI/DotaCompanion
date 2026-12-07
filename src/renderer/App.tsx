@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import type { GameSnapshot } from '../shared/gameTracker';
 import type { AppState, InstallResult } from '../shared/ipc';
-import { DEFAULT_PREFERENCES } from '../shared/preferences';
+import { lastHitPace } from '../shared/pace';
+import { DEFAULT_PREFERENCES, type Preferences } from '../shared/preferences';
 import logo from './assets/logo.png';
-import { ItemBar, itemSlots } from './ItemStatus';
+import { itemSlots, LeftColumn } from './ItemStatus';
 import { PREVIEW_SECONDS, PreviewTiles } from './PreviewTiles';
 import { Settings } from './Settings';
 import { TileSizeContext } from './Tile';
@@ -74,6 +75,11 @@ export function App() {
               startedAt={preview.startedAt}
               hiddenTimers={state.preferences.hiddenTimers}
               supportMode={state.preferences.supportMode}
+              paceGoal={
+                state.preferences.lastHitPace && !state.preferences.supportMode
+                  ? state.preferences.lastHitGoal
+                  : null
+              }
               onStop={() => setPreview(null)}
             />
           ) : (
@@ -231,7 +237,16 @@ function Body({ state }: { state: AppState }) {
         <div className="flex items-start justify-between gap-1.5">
           {/* Left column, what you're missing: fixed spots, so each item is always in the same place. */}
           {showsItems(state.game) && (
-            <ItemBar
+            <LeftColumn
+              pace={
+                showsPace(state.game, state.preferences)
+                  ? lastHitPace(
+                      state.game.lastHits,
+                      state.game.clockTime,
+                      state.preferences.lastHitGoal,
+                    )
+                  : null
+              }
               slots={itemSlots(
                 state.game.items,
                 state.preferences.hiddenTimers,
@@ -363,6 +378,11 @@ function GsiSetup({
       )}
     </section>
   );
+}
+
+/** Last-hit pace is for cores during the match: off in support mode. */
+function showsPace(game: GameSnapshot, preferences: Preferences): boolean {
+  return game.inProgress && preferences.lastHitPace && !preferences.supportMode;
 }
 
 /** Items only matter once you're on the map. */

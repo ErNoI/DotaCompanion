@@ -18,6 +18,10 @@ export interface Preferences {
   tileSize: TileSize;
   /** Shows reminders to carry observer wards, sentry wards and smoke. Off for core roles. */
   supportMode: boolean;
+  /** Shows the last-hit pace tile (hidden in support mode). */
+  lastHitPace: boolean;
+  /** Last hits the player aims to have by 10:00. The pace keeps this rate all game. */
+  lastHitGoal: number;
   /** Timer ids (from TIMER_ITEMS) turned off: no bar and no voice line. */
   hiddenTimers: string[];
   /**
@@ -39,6 +43,8 @@ export const DEFAULT_PREFERENCES: Preferences = {
   clickThrough: false,
   tileSize: 'medium',
   supportMode: false,
+  lastHitPace: true,
+  lastHitGoal: 50,
   hiddenTimers: [],
   reminderSeconds: {},
   stopAfterMinutes: {},
@@ -190,9 +196,24 @@ export function withDefaults(saved: SavedPreferences | undefined): Preferences {
       ? (saved?.tileSize as TileSize)
       : DEFAULT_PREFERENCES.tileSize,
     supportMode: saved?.supportMode ?? DEFAULT_PREFERENCES.supportMode,
+    lastHitPace: saved?.lastHitPace ?? DEFAULT_PREFERENCES.lastHitPace,
+    lastHitGoal:
+      typeof saved?.lastHitGoal === 'number'
+        ? clampLastHitGoal(saved.lastHitGoal)
+        : DEFAULT_PREFERENCES.lastHitGoal,
     hiddenTimers: saved?.hiddenTimers ?? muted ?? [],
     reminderSeconds: saved?.reminderSeconds ?? {},
     stopAfterMinutes: saved?.stopAfterMinutes ?? {},
     voice: { ...DEFAULT_PREFERENCES.voice, ...voice },
   };
+}
+
+/** Allowed range for the last-hit goal (last hits by 10:00). */
+export const LAST_HIT_GOAL_LIMITS = { min: 10, max: 150 } as const;
+
+export function clampLastHitGoal(value: number): number {
+  return Math.min(
+    LAST_HIT_GOAL_LIMITS.max,
+    Math.max(LAST_HIT_GOAL_LIMITS.min, Math.round(value)),
+  );
 }

@@ -19,6 +19,8 @@ export interface GameSnapshot {
   nextDayNightSwitch: number | null;
   team: 'radiant' | 'dire' | null;
   heroName: string | null;
+  /** Your last hits. Null when Dota doesn't send player data (spectating). */
+  lastHits: number | null;
   items: {
     hasTeleport: boolean;
     /** Carrying observer wards (inventory or backpack, including the combined ward stack). */
@@ -123,6 +125,7 @@ export class GameTracker {
           : null,
       team: team === 'radiant' ? 'radiant' : team === 'dire' ? 'dire' : null,
       heroName: payload.hero?.name ?? null,
+      lastHits: payload.player?.last_hits ?? null,
       items: {
         hasTeleport: !!teleport && teleport.name !== 'empty',
         hasObserverWard: carries(OBSERVER_WARD_ITEMS),

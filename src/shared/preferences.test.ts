@@ -16,6 +16,15 @@ describe('withDefaults', () => {
     expect(withDefaults({ supportMode: true }).supportMode).toBe(true);
   });
 
+  it('shows last-hit pace with a goal of 50, kept within limits', () => {
+    expect(withDefaults(undefined)).toMatchObject({
+      lastHitPace: true,
+      lastHitGoal: 50,
+    });
+    expect(withDefaults({ lastHitGoal: 72 }).lastHitGoal).toBe(72);
+    expect(withDefaults({ lastHitGoal: 900 }).lastHitGoal).toBe(150);
+  });
+
   it('starts at medium icons and ignores sizes it does not know', () => {
     expect(withDefaults(undefined).tileSize).toBe('medium');
     expect(withDefaults({ tileSize: 'large' }).tileSize).toBe('large');
@@ -37,6 +46,8 @@ describe('withDefaults', () => {
       clickThrough: true,
       tileSize: 'medium',
       supportMode: false,
+      lastHitPace: true,
+      lastHitGoal: 50,
       hiddenTimers: ['stack'],
       reminderSeconds: {},
       stopAfterMinutes: {},

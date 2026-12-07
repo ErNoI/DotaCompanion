@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { GameSnapshot } from '../shared/gameTracker';
-import { ItemBar, itemSlots } from './ItemStatus';
+import { lastHitPace } from '../shared/pace';
+import { itemSlots, LeftColumn } from './ItemStatus';
 import { Tile, urgencyColor } from './Tile';
 import { ICONS } from './TimerTiles';
 
@@ -42,6 +43,17 @@ function sampleItems(elapsed: number): GameSnapshot['items'] {
 }
 
 /**
+ * A sample pace at 9:00 that starts well behind and catches up during the
+ * preview, so the number turns from red to green.
+ */
+function samplePace(elapsed: number, goal: number) {
+  const clock = 540;
+  const target = Math.round((goal * clock) / 600);
+  const lastHits = Math.max(0, target - 6 + Math.floor(elapsed * 0.9));
+  return lastHitPace(lastHits, clock, goal);
+}
+
+/**
  * Shows how the overlay looks in a match: the item slots (following your
  * support mode and TP settings) and `count` sample notifications counting down.
  */
@@ -50,12 +62,15 @@ export function PreviewTiles({
   startedAt,
   hiddenTimers,
   supportMode,
+  paceGoal,
   onStop,
 }: {
   count: number;
   startedAt: number;
   hiddenTimers: readonly string[];
   supportMode: boolean;
+  /** Last-hit goal to show a sample pace for, or null when the pace tile is off. */
+  paceGoal: number | null;
   onStop: () => void;
 }) {
   const [now, setNow] = useState(() => Date.now());
@@ -81,7 +96,8 @@ export function PreviewTiles({
         </button>
       </div>
       <div className="flex items-start justify-between gap-1.5">
-        <ItemBar
+        <LeftColumn
+          pace={paceGoal === null ? null : samplePace(elapsed, paceGoal)}
           slots={itemSlots(sampleItems(elapsed), hiddenTimers, supportMode)}
         />
         <section

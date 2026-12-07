@@ -25,6 +25,7 @@ describe('GameTracker with the sample payload', () => {
       nextDayNightSwitch: 300,
       team: 'radiant',
       heroName: 'npc_dota_hero_slardar',
+      lastHits: 0,
       items: {
         hasTeleport: true,
         hasObserverWard: false,
@@ -42,6 +43,14 @@ describe('GameTracker with the sample payload', () => {
       'water',
       'night',
     ]);
+  });
+
+  it('reads last hits, and none without player data', () => {
+    const player = { ...inGame.player, last_hits: 37 };
+    expect(new GameTracker().update({ ...inGame, player })?.lastHits).toBe(37);
+    expect(
+      new GameTracker().update({ ...inGame, player: undefined })?.lastHits,
+    ).toBeNull();
   });
 
   it('reads item cooldowns', () => {
