@@ -82,14 +82,29 @@ const STATUS_TEXT: Record<SlotState, string> = {
   restock: 'sold out, restocking',
 };
 
-/** A column of item slots that never move. Faded means you have it; a red border means you don't. */
-export function ItemBar({ slots }: { slots: readonly ItemSlot[] }) {
-  if (slots.length === 0) return null;
+/**
+ * The top bar: your last hits against the target, then the item slots in a
+ * fixed order. Faded means you have it; a red border means you don't.
+ * Mirrored puts it in reverse, so the last hits sit against the right edge.
+ */
+export function StatusBar({
+  pace,
+  slots,
+  mirrored,
+}: {
+  pace: LastHitPace | null;
+  slots: readonly ItemSlot[];
+  mirrored: boolean;
+}) {
+  if (!pace && slots.length === 0) return null;
   return (
     <section
-      aria-label="Items"
-      className="flex shrink-0 flex-col gap-1.5 rounded-xl bg-zinc-950/60 p-1.5"
+      aria-label="Last hits and items"
+      className={`flex shrink-0 items-center gap-1.5 rounded-xl bg-zinc-950/60 p-1.5 ${
+        mirrored ? 'flex-row-reverse' : ''
+      }`}
     >
+      {pace && <PaceTarget pace={pace} />}
       {slots.map((slot) => (
         <Tile
           key={slot.id}
@@ -101,22 +116,5 @@ export function ItemBar({ slots }: { slots: readonly ItemSlot[] }) {
         />
       ))}
     </section>
-  );
-}
-
-/** The left side of the overlay: your last-hit target on top, then the item slots. */
-export function LeftColumn({
-  pace,
-  slots,
-}: {
-  pace: LastHitPace | null;
-  slots: readonly ItemSlot[];
-}) {
-  if (!pace && slots.length === 0) return null;
-  return (
-    <div className="flex shrink-0 flex-col items-center gap-1.5">
-      {pace && <PaceTarget pace={pace} />}
-      <ItemBar slots={slots} />
-    </div>
   );
 }

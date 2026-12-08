@@ -4,7 +4,8 @@ import type { AppState, InstallResult } from '../shared/ipc';
 import { lastHitPace } from '../shared/pace';
 import { DEFAULT_PREFERENCES, type Preferences } from '../shared/preferences';
 import logo from './assets/logo.png';
-import { itemSlots, LeftColumn } from './ItemStatus';
+import { itemSlots, StatusBar } from './ItemStatus';
+import { OverlayLayout } from './OverlayLayout';
 import { PREVIEW_SECONDS, PreviewTiles } from './PreviewTiles';
 import { Settings } from './Settings';
 import { TileSizeContext } from './Tile';
@@ -75,6 +76,8 @@ export function App() {
               startedAt={preview.startedAt}
               hiddenTimers={state.preferences.hiddenTimers}
               supportMode={state.preferences.supportMode}
+              mirrored={state.preferences.mirrored}
+              showNotifications={state.preferences.showNotifications}
               paceGoal={
                 state.preferences.lastHitPace
                   ? state.preferences.lastHitGoal
@@ -248,41 +251,44 @@ function Body({ state }: { state: AppState }) {
           </p>
         )}
       {state.game ? (
-        <div className="flex items-start justify-between gap-1.5">
-          {/* Left column, what you're missing: fixed spots, so each item is always in the same place. */}
-          {showsItems(state.game) && (
-            <LeftColumn
-              pace={
-                showsPace(state.game, state.preferences)
-                  ? lastHitPace(
-                      state.game.lastHits,
-                      state.game.clockTime,
-                      state.preferences.lastHitGoal,
-                    )
-                  : null
-              }
-              slots={itemSlots(
-                state.game.items,
-                state.preferences.hiddenTimers,
-                state.preferences.supportMode,
-              )}
-            />
-          )}
-          {/* Right side, what's happening: timers, soonest first. */}
-          <section
-            aria-label="Upcoming"
-            className="flex min-w-0 flex-1 flex-wrap content-start justify-end gap-1.5"
-          >
-            <TimerTiles
-              timers={dueTimers(
-                state.game,
-                state.preferences.hiddenTimers,
-                state.preferences.reminderSeconds,
-                state.preferences.stopAfterMinutes,
-              )}
-            />
-          </section>
-        </div>
+        <OverlayLayout
+          mirrored={state.preferences.mirrored}
+          status={
+            // Last hits and what you're missing: fixed spots, so each item is always in the same place.
+            showsItems(state.game) && (
+              <StatusBar
+                mirrored={state.preferences.mirrored}
+                pace={
+                  showsPace(state.game, state.preferences)
+                    ? lastHitPace(
+                        state.game.lastHits,
+                        state.game.clockTime,
+                        state.preferences.lastHitGoal,
+                      )
+                    : null
+                }
+                slots={itemSlots(
+                  state.game.items,
+                  state.preferences.hiddenTimers,
+                  state.preferences.supportMode,
+                )}
+              />
+            )
+          }
+          // What's happening: timers, soonest first.
+          notifications={
+            state.preferences.showNotifications ? (
+              <TimerTiles
+                timers={dueTimers(
+                  state.game,
+                  state.preferences.hiddenTimers,
+                  state.preferences.reminderSeconds,
+                  state.preferences.stopAfterMinutes,
+                )}
+              />
+            ) : null
+          }
+        />
       ) : (
         <p className="rounded-lg bg-zinc-950/70 px-3 py-2 text-sm text-zinc-300">
           {state.connection === 'stale'

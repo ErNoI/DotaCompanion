@@ -202,22 +202,47 @@ export function Settings({
             ? `Press ${hotkey} to lock or unlock at any time, even in game.`
             : `${hotkey} is used by another app, so locking is turned off.`}
         </p>
-        <IconSizePicker value={state.preferences.tileSize} />
+        <div className="grid grid-cols-[auto_1fr] items-center justify-items-start gap-x-3 gap-y-2">
+          <IconSizePicker value={state.preferences.tileSize} />
+          <LayoutPicker mirrored={state.preferences.mirrored} />
+        </div>
+        <IconSample mirrored={state.preferences.mirrored} />
+        <label className="flex items-center justify-between gap-3">
+          <span>
+            Show timer notifications
+            <span className="block text-xs text-zinc-400">
+              Icons under your items for runes, Roshan and other timers. Voice
+              reminders play either way.
+            </span>
+          </span>
+          <input
+            type="checkbox"
+            checked={state.preferences.showNotifications}
+            onChange={(e) =>
+              void api.setPreferences({ showNotifications: e.target.checked })
+            }
+            className="size-4 shrink-0 accent-amber-400"
+          />
+        </label>
         <div className="flex flex-wrap items-center gap-2">
-          <span>Show</span>
-          <select
-            value={previewCount}
-            onChange={(e) => setPreviewCount(Number(e.target.value))}
-            aria-label="How many icons to preview"
-            className="rounded bg-white/10 px-1.5 py-0.5 outline-none focus:ring-1 focus:ring-amber-400"
-          >
-            {SAMPLE_TIMERS.map((_, i) => (
-              <option key={i} value={i + 1} className="bg-zinc-900">
-                {i + 1}
-              </option>
-            ))}
-          </select>
-          <span>sample notifications</span>
+          {state.preferences.showNotifications && (
+            <>
+              <span>Show</span>
+              <select
+                value={previewCount}
+                onChange={(e) => setPreviewCount(Number(e.target.value))}
+                aria-label="How many icons to preview"
+                className="rounded bg-white/10 px-1.5 py-0.5 outline-none focus:ring-1 focus:ring-amber-400"
+              >
+                {SAMPLE_TIMERS.map((_, i) => (
+                  <option key={i} value={i + 1} className="bg-zinc-900">
+                    {i + 1}
+                  </option>
+                ))}
+              </select>
+              <span>sample notifications</span>
+            </>
+          )}
           <button
             type="button"
             onClick={() => onPreview(previewCount)}
@@ -227,8 +252,9 @@ export function Settings({
           </button>
         </div>
         <p className="text-zinc-400">
-          Shows your item slots and that many notifications over your game for{' '}
-          {PREVIEW_SECONDS} seconds.
+          {state.preferences.showNotifications
+            ? `Shows your last hits, item slots and that many notifications for ${PREVIEW_SECONDS} seconds.`
+            : `Shows your last hits and item slots for ${PREVIEW_SECONDS} seconds.`}
         </p>
       </section>
 
@@ -565,59 +591,113 @@ function LastHitGoalInput({
   );
 }
 
+/**
+ * Which side the item slots and the notifications go on. Mirroring swaps
+ * them, for example when the overlay sits on the right of your screen.
+ */
+function LayoutPicker({ mirrored }: { mirrored: boolean }) {
+  const options = [
+    {
+      value: false,
+      label: 'Left',
+      hint: 'Line everything up against the left edge',
+    },
+    {
+      value: true,
+      label: 'Right',
+      hint: 'Line everything up against the right edge',
+    },
+  ];
+  // Label and buttons are two cells of the grid in Settings, so they line up with Icon size.
+  return (
+    <>
+      <span id="layout-label" className="shrink-0">
+        Layout
+      </span>
+      <div
+        role="radiogroup"
+        aria-labelledby="layout-label"
+        className="flex rounded-md bg-white/10 p-0.5"
+      >
+        {options.map((option) => (
+          <button
+            key={option.label}
+            type="button"
+            role="radio"
+            aria-checked={mirrored === option.value}
+            title={option.hint}
+            onClick={() => void api.setPreferences({ mirrored: option.value })}
+            className={`rounded px-2.5 py-1 text-xs ${
+              mirrored === option.value
+                ? 'bg-amber-400 font-medium text-zinc-950'
+                : 'text-zinc-300 hover:bg-white/10'
+            }`}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}
+
 const SIZE_LABELS: Record<TileSize, string> = {
   small: 'Small',
   medium: 'Medium',
   large: 'Large',
 };
 
-/**
- * Icon size buttons with a live sample: a notification and an item slot at
- * the chosen size, so you see the result without leaving settings.
- */
+/** Small, Medium or Large icons. */
 function IconSizePicker({ value }: { value: TileSize }) {
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center gap-3">
-        <span id="icon-size-label" className="shrink-0">
-          Icon size
-        </span>
-        <div
-          role="radiogroup"
-          aria-labelledby="icon-size-label"
-          className="flex rounded-md bg-white/10 p-0.5"
-        >
-          {TILE_SIZES.map((size) => (
-            <button
-              key={size}
-              type="button"
-              role="radio"
-              aria-checked={value === size}
-              onClick={() => void api.setPreferences({ tileSize: size })}
-              className={`rounded px-2.5 py-1 text-xs ${
-                value === size
-                  ? 'bg-amber-400 font-medium text-zinc-950'
-                  : 'text-zinc-300 hover:bg-white/10'
-              }`}
-            >
-              {SIZE_LABELS[size]}
-            </button>
-          ))}
-        </div>
+    <>
+      <span id="icon-size-label" className="shrink-0">
+        Icon size
+      </span>
+      <div
+        role="radiogroup"
+        aria-labelledby="icon-size-label"
+        className="flex rounded-md bg-white/10 p-0.5"
+      >
+        {TILE_SIZES.map((size) => (
+          <button
+            key={size}
+            type="button"
+            role="radio"
+            aria-checked={value === size}
+            onClick={() => void api.setPreferences({ tileSize: size })}
+            className={`rounded px-2.5 py-1 text-xs ${
+              value === size
+                ? 'bg-amber-400 font-medium text-zinc-950'
+                : 'text-zinc-300 hover:bg-white/10'
+            }`}
+          >
+            {SIZE_LABELS[size]}
+          </button>
+        ))}
       </div>
-      <div className="flex items-end gap-2" aria-hidden="true">
-        <Tile
-          icon={tpIcon}
-          label="Item slot sample"
-          borderColor="rgb(239 68 68)"
-        />
-        <Tile
-          icon={ICONS.bounty}
-          label="Notification sample"
-          countdown={12}
-          borderColor={urgencyColor(12, 20)}
-        />
-      </div>
+    </>
+  );
+}
+
+/** A live sample of the size and layout settings: two icons on the chosen side. */
+function IconSample({ mirrored }: { mirrored: boolean }) {
+  return (
+    <div
+      className={`flex items-end gap-2 ${mirrored ? 'flex-row-reverse self-end' : ''}`}
+      aria-hidden="true"
+    >
+      <Tile
+        icon={tpIcon}
+        label="Item slot sample"
+        borderColor="rgb(239 68 68)"
+      />
+      <Tile
+        icon={ICONS.bounty}
+        label="Notification sample"
+        countdown={12}
+        borderColor={urgencyColor(12, 20)}
+      />
     </div>
   );
 }

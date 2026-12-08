@@ -16,6 +16,10 @@ export interface Preferences {
   clickThrough: boolean;
   /** How big the icons are. */
   tileSize: TileSize;
+  /** Items on the right and notifications on the left, instead of the other way round. */
+  mirrored: boolean;
+  /** Shows timer icons under the status bar. Voice reminders play either way. */
+  showNotifications: boolean;
   /** Shows reminders to carry observer wards, sentry wards and smoke. Off for core roles. */
   supportMode: boolean;
   /** Shows the last-hit target number. */
@@ -89,6 +93,8 @@ export const DEFAULT_PROFILES: readonly Profile[] = [
 export const DEFAULT_PREFERENCES: Preferences = {
   clickThrough: false,
   tileSize: 'medium',
+  mirrored: false,
+  showNotifications: true,
   ...CORE_SETTINGS,
   voice: { enabled: true, volume: 0.8 },
   profiles: [...DEFAULT_PROFILES],
@@ -411,6 +417,9 @@ export function withDefaults(saved: SavedPreferences | undefined): Preferences {
     tileSize: TILE_SIZES.includes(saved?.tileSize as TileSize)
       ? (saved?.tileSize as TileSize)
       : DEFAULT_PREFERENCES.tileSize,
+    mirrored: saved?.mirrored === true,
+    showNotifications:
+      saved?.showNotifications ?? DEFAULT_PREFERENCES.showNotifications,
     ...profileSettings(active),
     voice: { ...DEFAULT_PREFERENCES.voice, ...voice },
     profiles,

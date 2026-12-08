@@ -1,33 +1,70 @@
 import { useContext } from 'react';
 import type { LastHitPace } from '../shared/pace';
-import { TileSizeContext } from './Tile';
 import type { TileSize } from '../shared/preferences';
+import { TileSizeContext } from './Tile';
 
-/** Number size per icon size, so it scales with the rest of the overlay. */
-const TEXT: Record<TileSize, string> = {
-  small: 'text-lg',
-  medium: 'text-2xl',
-  large: 'text-3xl',
+/** Text size per icon size, so it scales with the rest of the overlay. */
+const TEXT: Record<TileSize, { number: string; label: string }> = {
+  small: { number: 'text-lg', label: 'text-[9px]' },
+  medium: { number: 'text-2xl', label: 'text-[10px]' },
+  large: { number: 'text-3xl', label: 'text-xs' },
 };
 
 /**
- * The last hits you should have by now, as a plain number with no box:
- * green when you have at least that many, red when you're below.
+ * Two labelled numbers: your last hits, and the target for this point in the
+ * game. Your number is green when you're on target and red when you're below.
  */
 export function PaceTarget({ pace }: { pace: LastHitPace }) {
   const size = TEXT[useContext(TileSizeContext)];
   const { lastHits, target, onTrack } = pace;
-  const label = `Last-hit target ${target}, you have ${lastHits}`;
+  const label = `${lastHits} last hits, target ${target} by now`;
 
   return (
-    <span
+    <div
       title={label}
       aria-label={label}
-      className={`font-mono leading-none font-bold tabular-nums transition-colors duration-500 [text-shadow:0_1px_3px_rgb(0_0_0/0.9)] ${size} ${
-        onTrack ? 'text-emerald-400' : 'text-red-500'
-      }`}
+      className="flex shrink-0 items-stretch gap-2.5 px-1 leading-none [text-shadow:0_1px_3px_rgb(0_0_0/0.9)]"
     >
-      {target}
-    </span>
+      <Stat
+        label="Last hits"
+        labelSize={size.label}
+        numberClass={`${size.number} transition-colors duration-500 ${
+          onTrack ? 'text-emerald-400' : 'text-red-500'
+        }`}
+        value={lastHits}
+      />
+      <span className="w-px bg-white/15" aria-hidden="true" />
+      <Stat
+        label="Target"
+        labelSize={size.label}
+        numberClass={`${size.number} text-zinc-200`}
+        value={target}
+      />
+    </div>
+  );
+}
+
+function Stat({
+  label,
+  labelSize,
+  numberClass,
+  value,
+}: {
+  label: string;
+  labelSize: string;
+  numberClass: string;
+  value: number;
+}) {
+  return (
+    <div className="flex flex-col items-center gap-1">
+      <span
+        className={`font-semibold tracking-wide whitespace-nowrap text-zinc-400 uppercase ${labelSize}`}
+      >
+        {label}
+      </span>
+      <span className={`font-mono font-bold tabular-nums ${numberClass}`}>
+        {value}
+      </span>
+    </div>
   );
 }

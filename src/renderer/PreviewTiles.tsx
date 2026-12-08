@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { GameSnapshot } from '../shared/gameTracker';
 import { lastHitPace } from '../shared/pace';
-import { itemSlots, LeftColumn } from './ItemStatus';
+import { itemSlots, StatusBar } from './ItemStatus';
+import { OverlayLayout } from './OverlayLayout';
 import { Tile, urgencyColor } from './Tile';
 import { ICONS } from './TimerTiles';
 
@@ -63,6 +64,8 @@ export function PreviewTiles({
   hiddenTimers,
   supportMode,
   paceGoal,
+  mirrored,
+  showNotifications,
   onStop,
 }: {
   count: number;
@@ -71,6 +74,10 @@ export function PreviewTiles({
   supportMode: boolean;
   /** Last-hit goal to show a sample pace for, or null when the pace tile is off. */
   paceGoal: number | null;
+  /** Items on the right and notifications on the left. */
+  mirrored: boolean;
+  /** Sample notifications only show when notifications are turned on. */
+  showNotifications: boolean;
   onStop: () => void;
 }) {
   const [now, setNow] = useState(() => Date.now());
@@ -95,30 +102,33 @@ export function PreviewTiles({
           Stop
         </button>
       </div>
-      <div className="flex items-start justify-between gap-1.5">
-        <LeftColumn
-          pace={paceGoal === null ? null : samplePace(elapsed, paceGoal)}
-          slots={itemSlots(sampleItems(elapsed), hiddenTimers, supportMode)}
-        />
-        <section
-          aria-label="Upcoming"
-          className="flex min-w-0 flex-1 flex-wrap content-start justify-end gap-1.5"
-        >
-          {SAMPLE_TIMERS.slice(0, count).map((timer) => {
-            const secondsUntil =
-              timer.startsAt - (elapsed % timer.startsAt) || timer.startsAt;
-            return (
-              <Tile
-                key={timer.label}
-                icon={timer.icon}
-                label={`${timer.label} (preview)`}
-                countdown={secondsUntil}
-                borderColor={urgencyColor(secondsUntil, 30)}
-              />
-            );
-          })}
-        </section>
-      </div>
+      <OverlayLayout
+        mirrored={mirrored}
+        status={
+          <StatusBar
+            mirrored={mirrored}
+            pace={paceGoal === null ? null : samplePace(elapsed, paceGoal)}
+            slots={itemSlots(sampleItems(elapsed), hiddenTimers, supportMode)}
+          />
+        }
+        notifications={
+          showNotifications
+            ? SAMPLE_TIMERS.slice(0, count).map((timer) => {
+                const secondsUntil =
+                  timer.startsAt - (elapsed % timer.startsAt) || timer.startsAt;
+                return (
+                  <Tile
+                    key={timer.label}
+                    icon={timer.icon}
+                    label={`${timer.label} (preview)`}
+                    countdown={secondsUntil}
+                    borderColor={urgencyColor(secondsUntil, 30)}
+                  />
+                );
+              })
+            : null
+        }
+      />
     </div>
   );
 }

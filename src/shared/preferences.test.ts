@@ -243,3 +243,24 @@ describe('profiles', () => {
     expect(prefs).toMatchObject({ supportMode: false, lastHitGoal: 50 });
   });
 });
+
+describe('mirrored layout', () => {
+  it('is off by default and kept when switching profiles', () => {
+    expect(withDefaults(undefined).mirrored).toBe(false);
+    let prefs = applyPreferencesPatch(withDefaults(undefined), {
+      mirrored: true,
+    });
+    prefs = applyPreferencesPatch(prefs, { activeProfileId: 'support' });
+    expect(prefs.mirrored).toBe(true);
+    expect(withDefaults({ mirrored: true }).mirrored).toBe(true);
+  });
+});
+
+describe('notifications', () => {
+  it('are shown by default and the choice is kept', () => {
+    expect(withDefaults(undefined).showNotifications).toBe(true);
+    expect(withDefaults({ showNotifications: false }).showNotifications).toBe(
+      false,
+    );
+  });
+});
