@@ -1,7 +1,7 @@
 {
   "name": "dotacompanion",
   "productName": "DotaCompanion",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "private": true,
   "description": "Dota 2 overlay with rune, objective and item timers, driven by Game State Integration.",
   "keywords": [],
